@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\AttendanceIntention;
 use App\Profession;
 use App\RegistrationStatus;
 use Illuminate\Foundation\Http\FormRequest;
@@ -24,6 +25,7 @@ class RegistrationFilterRequest extends FormRequest
             'profession' => ['nullable', Rule::enum(Profession::class)],
             'status' => ['nullable', Rule::enum(RegistrationStatus::class)],
             'attendance' => ['nullable', Rule::in(['checked_in', 'not_checked_in'])],
+            'attendance_intention' => ['nullable', Rule::enum(AttendanceIntention::class)],
             'from' => ['nullable', 'date_format:Y-m-d'],
             'to' => ['nullable', 'date_format:Y-m-d', Rule::when($this->filled('from'), ['after_or_equal:from'])],
         ];

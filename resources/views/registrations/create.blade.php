@@ -7,8 +7,17 @@
 @section('content')
 <section class="container enrolment-shell" aria-labelledby="form-heading">
     <x-enrolment-story />
+    @if (! $registrationIsOpen)
+    <div class="enrolment-form-panel enrolment-recovery-panel">
+        <div class="enrolment-recovery-icon"><x-icon name="calendar" /></div>
+        <h2 id="form-heading">Registration is closed</h2>
+        <p class="enrolment-recovery-intro">Online registration for VISION X 2026 closed on <time datetime="{{ $deadline->toIso8601String() }}">{{ $deadline->format('j F Y \a\t g:i:s A') }} IST</time>.</p>
+        <p class="enrolment-recovery-intro">Already registered? You can still retrieve your registration ID by email.</p>
+        <a class="button enrolment-closed-action" href="{{ route('registrations.recover') }}">Recover registration ID <x-icon name="arrow-right" /></a>
+    </div>
+    @else
     <div class="enrolment-form-panel">
-        <div class="enrolment-form-heading"><div><h2 id="form-heading">Your delegate details</h2><p>Registration is free. Fields marked * are required.</p></div></div>
+        <div class="enrolment-form-heading"><div><h2 id="form-heading">Your delegate details</h2><p>Registration is free. Fields marked * are required.<br>Registration closes on <time datetime="{{ $deadline->toIso8601String() }}">{{ $deadline->format('j F Y \a\t g:i:s A') }} IST</time>.</p></div></div>
         @if($errors->any())
             <div class="delegate-error-summary" role="alert" tabindex="-1" id="form-errors"><strong>Please check your details</strong><ul>@foreach($errors->getMessages() as $field => $messages)<li><a href="#{{ $field === 'profession' ? 'profession-doctor' : ($field === 'registration' ? 'form-heading' : $field) }}">{{ $messages[0] }}</a></li>@endforeach</ul></div>
         @endif
@@ -41,6 +50,7 @@
             <p class="enrolment-submit-info"><x-icon name="mail" /><span>Your acknowledgement email will include your registration ID. <small>The organising team will email your delegate pass separately.</small></span></p>
         </form>
     </div>
+    @endif
 </section>
 @endsection
 @section('footer')

@@ -33,6 +33,7 @@ class RegistrationCertificateTest extends TestCase
     #[TestWith(['GET', '/admin/registrations/1/certificate'])]
     #[TestWith(['POST', '/admin/registrations/1/certificate'])]
     #[TestWith(['GET', '/admin/registrations/1/certificate/download'])]
+    #[TestWith(['GET', '/admin/registrations/1/certificate/preview'])]
     public function test_certificate_endpoints_require_admin_authentication(string $method, string $path): void
     {
         $this->call($method, $path)->assertRedirectToRoute('admin.login');
@@ -43,20 +44,30 @@ class RegistrationCertificateTest extends TestCase
 
     #[TestWith(['new', null])]
     #[TestWith(['cancelled', '2026-12-06 03:30:00'])]
-    public function test_unchecked_and_cancelled_delegates_cannot_generate_or_download_certificates(string $status, ?string $checkedInAt): void
+    public function test_unchecked_and_cancelled_delegates_cannot_receive_certificate_emails(string $status, ?string $checkedInAt): void
     {
         $registration = Registration::factory()->create(['status' => $status, 'checked_in_at' => $checkedInAt]);
         $this->signIn();
 
-        $this->get(route('admin.registrations.certificate', $registration))->assertOk()->assertSeeText('Certificate locked')
+        $this->get(route('admin.registrations.certificate', $registration))->assertOk()
             ->assertDontSee('data-admin-submit', false);
         $this->post(route('admin.registrations.certificate.send', $registration), ['checked_in_at' => now()->toDateTimeString()])
             ->assertSessionHasErrors(['certificate' => 'Certificates can be issued only to checked-in delegates with an active registration.']);
-        $this->get(route('admin.registrations.certificate.download', $registration))->assertSessionHasErrors('certificate');
-
         $this->assertNull($registration->fresh()->certificate_id);
         Mail::assertNothingSent();
         Storage::disk('certificates')->assertDirectoryEmpty('/');
+    }
+
+    public function test_a_cancelled_registration_cannot_view_or_download_a_previously_issued_certificate(): void
+    {
+        $registration = $this->issued();
+        Registration::whereKey($registration->id)->update(['status' => 'cancelled']);
+        $this->signIn();
+
+        $this->get(route('admin.registrations.certificate', $registration))->assertOk()->assertSeeText('Certificate unavailable')
+            ->assertDontSeeText('Download certificate PDF');
+        $this->get(route('admin.registrations.certificate.preview', $registration))->assertForbidden();
+        $this->get(route('admin.registrations.certificate.download', $registration))->assertForbidden();
     }
 
     #[TestWith(['doctor'])]
@@ -87,17 +98,29 @@ class RegistrationCertificateTest extends TestCase
         Mail::assertSentCount(1);
         $this->get(route('admin.registrations.certificate.download', $registration))->assertOk()->assertDownload()
             ->assertHeader('Content-Type', 'application/pdf')->assertHeader('Cache-Control', 'max-age=0, no-store, private')->assertSee('%PDF-1.4 certificate');
+        $this->get(route('admin.registrations.certificate.preview', $registration))->assertOk()->assertSee('%PDF-1.4 certificate');
     }
 
-    public function test_opening_the_certificate_screen_or_download_does_not_generate_or_send_a_certificate(): void
+    public function test_admin_can_preview_and_download_a_certificate_before_check_in_without_issuing_it(): void
     {
-        $registration = $this->attended();
+        $registration = Registration::factory()->create(['full_name' => 'Dr Meera Nair']);
         $this->signIn();
 
-        $this->get(route('admin.registrations.certificate', $registration))->assertOk()->assertSeeText('Generate & email certificate');
-        $this->get(route('admin.registrations.certificate.download', $registration))->assertNotFound();
+        $previewUrl = route('admin.registrations.certificate.preview', $registration);
+        $this->get(route('admin.registrations.certificate', $registration))->assertOk()
+            ->assertSeeText('Download certificate PDF')->assertSee($previewUrl.'#view=Fit')
+            ->assertSeeText('Event check-in required for email');
+        $preview = $this->get($previewUrl)->assertOk()->assertHeader('Content-Type', 'application/pdf')
+            ->assertHeader('Content-Disposition', 'inline; filename="VISION-X-2026-certificate-'.$registration->reference.'.pdf"')
+            ->assertHeader('X-Frame-Options', 'SAMEORIGIN')->assertHeader('Cache-Control', 'max-age=0, no-store, private');
+        $this->assertStringStartsWith('%PDF-', $preview->getContent());
+        $download = $this->get(route('admin.registrations.certificate.download', $registration))->assertOk()
+            ->assertDownload('VISION-X-2026-certificate-'.$registration->reference.'.pdf')->assertHeader('Content-Type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF-', $download->getContent());
 
-        $this->assertNull($registration->fresh()->certificate_id);
+        $registration->refresh();
+        $this->assertNull($registration->checked_in_at);
+        $this->assertNull($registration->certificate_id);
         Mail::assertNothingSent();
         Storage::disk('certificates')->assertDirectoryEmpty('/');
     }
@@ -241,6 +264,7 @@ class RegistrationCertificateTest extends TestCase
 
     public function test_public_registration_cannot_forge_certificate_or_attendance_metadata(): void
     {
+        $this->travelTo('2026-11-27 12:00:00 UTC');
         $payload = array_merge(Registration::factory()->raw(['profession' => 'doctor']), [
             'consent' => '1', 'certificate_id' => (string) Str::uuid(), 'certificate_number' => 'FORGED',
             'certificate_issued_at' => now()->toDateTimeString(), 'certificate_issued_by' => 'attacker',

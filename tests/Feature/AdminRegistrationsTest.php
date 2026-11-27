@@ -72,8 +72,29 @@ class AdminRegistrationsTest extends TestCase
         $this->get(route('admin.dashboard', ['q' => '%']))->assertOk()->assertSeeText('100% Vision')->assertDontSeeText('Other Delegate');
     }
 
+    public function test_attendance_planning_totals_exclude_cancellations_and_filters_keep_check_in_independent(): void
+    {
+        $planned = Registration::factory()->create(['attendance_intention' => 'attending']);
+        Registration::factory()->create(['attendance_intention' => 'attending', 'checked_in_at' => now()]);
+        Registration::factory()->create(['attendance_intention' => 'attending', 'status' => 'cancelled']);
+        Registration::factory()->create(['attendance_intention' => 'not_attending']);
+        Registration::factory()->create(['attendance_intention' => 'undecided']);
+        Registration::factory()->create();
+        $this->signIn();
+
+        $response = $this->get(route('admin.dashboard', [
+            'attendance_intention' => 'attending', 'attendance' => 'not_checked_in', 'status' => 'new',
+        ]));
+
+        $response->assertOk()->assertSeeText('Attendance planning')->assertSeeText('Plans to attend')
+            ->assertViewHas('attendanceTotals', fn ($totals) => $totals->sortKeys()->all() === [
+                'attending' => 2, 'awaiting_response' => 1, 'not_attending' => 1, 'undecided' => 1,
+            ])->assertViewHas('registrations', fn ($rows) => $rows->total() === 1 && $rows->first()->is($planned));
+    }
+
     #[TestWith(['profession', 'nurse'])]
     #[TestWith(['status', 'unknown'])]
+    #[TestWith(['attendance_intention', 'unknown'])]
     #[TestWith(['from', 'not-a-date'])]
     public function test_invalid_filters_redirect_to_the_dashboard_with_errors(string $field, string $value): void
     {
@@ -84,15 +105,59 @@ class AdminRegistrationsTest extends TestCase
 
     public function test_admin_can_update_details_status_and_notes_without_sending_emails(): void
     {
-        $registration = Registration::factory()->create(['email' => 'existing@example.test']);
+        $registration = Registration::factory()->create(['email' => 'existing@example.test', 'attendance_intention' => 'undecided']);
         $this->signIn();
         Mail::fake();
         $payload = $this->payload($registration, ['email' => ' UPDATED@EXAMPLE.TEST ', 'phone' => '+91 (98765) 43210', 'status' => 'confirmed', 'admin_notes' => 'Confirmed by organising team.', 'reference' => 'visitor-controlled']);
 
         $this->put(route('admin.registrations.update', $registration), $payload)->assertRedirectToRoute('admin.registrations.show', $registration)->assertSessionHasNoErrors();
 
-        $this->assertDatabaseHas('registrations', ['id' => $registration->id, 'email' => 'updated@example.test', 'phone' => '+919876543210', 'status' => 'confirmed', 'admin_notes' => 'Confirmed by organising team.', 'reference' => $registration->reference]);
+        $this->assertDatabaseHas('registrations', ['id' => $registration->id, 'email' => 'updated@example.test', 'phone' => '+919876543210', 'status' => 'confirmed', 'admin_notes' => 'Confirmed by organising team.', 'reference' => $registration->reference, 'attendance_intention' => 'undecided']);
         $this->assertNull($registration->fresh()->acknowledgement_sent_at);
+        Mail::assertNothingSent();
+    }
+
+    #[TestWith(['attending'])]
+    #[TestWith(['not_attending'])]
+    #[TestWith(['undecided'])]
+    #[TestWith(['awaiting_response'])]
+    public function test_admin_can_update_attendance_intention_without_changing_check_in_or_credentials(string $intention): void
+    {
+        $registration = Registration::factory()->create([
+            'status' => 'confirmed',
+            'attendance_intention' => $intention === 'undecided' ? 'attending' : 'undecided',
+            'checked_in_at' => '2026-12-06 03:30:00',
+            'pass_id' => '11398496-bf8e-4874-baf6-86d0c94fe3ba',
+            'certificate_id' => '21f19b50-1dd4-472f-86f8-9970f0740bdc',
+        ]);
+        $this->signIn();
+        Mail::fake();
+
+        $response = $this->put(route('admin.registrations.update', $registration), $this->payload($registration, [
+            'status' => 'confirmed', 'attendance_intention' => $intention,
+        ]));
+
+        $response->assertRedirectToRoute('admin.registrations.show', $registration)->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('registrations', [
+            'id' => $registration->id, 'status' => 'confirmed', 'attendance_intention' => $intention,
+            'checked_in_at' => '2026-12-06 03:30:00', 'pass_id' => $registration->pass_id,
+            'certificate_id' => $registration->certificate_id,
+        ]);
+        Mail::assertNothingSent();
+    }
+
+    public function test_admin_cannot_save_an_unrecognised_attendance_intention(): void
+    {
+        $registration = Registration::factory()->create();
+        $this->signIn();
+        Mail::fake();
+
+        $response = $this->put(route('admin.registrations.update', $registration), $this->payload($registration, [
+            'attendance_intention' => 'checked_in',
+        ]));
+
+        $response->assertSessionHasErrors('attendance_intention');
+        $this->assertDatabaseHas('registrations', ['id' => $registration->id, 'attendance_intention' => 'awaiting_response', 'checked_in_at' => null]);
         Mail::assertNothingSent();
     }
 
@@ -206,13 +271,14 @@ class AdminRegistrationsTest extends TestCase
 
     public function test_public_registration_cannot_set_admin_status_or_notes(): void
     {
+        $this->travelTo('2026-11-27 12:00:00 UTC');
         Mail::fake();
         $payload = Registration::factory()->raw(['profession' => 'doctor', 'email' => 'newdelegate@example.test']);
 
-        $this->post(route('registrations.store'), array_merge($payload, ['consent' => '1', 'status' => 'confirmed', 'admin_notes' => 'Untrusted notes']))
+        $this->post(route('registrations.store'), array_merge($payload, ['consent' => '1', 'status' => 'confirmed', 'admin_notes' => 'Untrusted notes', 'attendance_intention' => 'attending']))
             ->assertRedirectToRoute('registrations.thanks');
 
-        $this->assertDatabaseHas('registrations', ['email' => 'newdelegate@example.test', 'status' => 'new', 'admin_notes' => null]);
+        $this->assertDatabaseHas('registrations', ['email' => 'newdelegate@example.test', 'status' => 'new', 'admin_notes' => null, 'attendance_intention' => 'awaiting_response']);
     }
 
     private function signIn(): void

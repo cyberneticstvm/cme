@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Registration;
+use App\Services\ParticipationCertificatePdf;
 use App\Services\RegistrationCertificateService;
 use App\Services\RegistrationWorkflowLock;
 use Dompdf\Dompdf;
@@ -38,15 +39,28 @@ class RegistrationCertificateController extends Controller
             : 'The certificate PDF is ready, but email delivery is pending. Configure an outgoing SMTP mailer, then send again.');
     }
 
-    public function download(Registration $registration, RegistrationWorkflowLock $lock, RegistrationCertificateService $certificates): Response
+    public function download(Registration $registration, RegistrationWorkflowLock $lock, ParticipationCertificatePdf $pdf): Response
     {
-        return $lock->run($registration, function (Registration $current) use ($certificates): Response {
-            $certificates->assertEligible($current);
-            abort_unless($current->certificatePath() && Storage::disk('certificates')->exists($current->certificatePath()), 404);
+        return $this->showPdf($registration, $lock, $pdf, 'attachment');
+    }
 
-            return response(Storage::disk('certificates')->get($current->certificatePath()), 200, [
+    public function preview(Registration $registration, RegistrationWorkflowLock $lock, ParticipationCertificatePdf $pdf): Response
+    {
+        return $this->showPdf($registration, $lock, $pdf, 'inline');
+    }
+
+    private function showPdf(Registration $registration, RegistrationWorkflowLock $lock, ParticipationCertificatePdf $pdf, string $disposition): Response
+    {
+        return $lock->run($registration, function (Registration $current) use ($pdf, $disposition): Response {
+            abort_unless($current->canViewCertificate(), 403, 'Certificates are available for active registrations.');
+
+            $disk = Storage::disk('certificates');
+            $path = $current->certificatePath();
+            $bytes = $path && $disk->exists($path) ? $disk->get($path) : $pdf->render($current);
+
+            return response($bytes, 200, [
                 'Content-Type' => 'application/pdf',
-                'Content-Disposition' => 'attachment; filename="VISION-X-2026-certificate-'.$current->reference.'.pdf"',
+                'Content-Disposition' => $disposition.'; filename="VISION-X-2026-certificate-'.$current->reference.'.pdf"',
                 'Cache-Control' => 'private, no-store',
             ]);
         });

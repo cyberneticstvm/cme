@@ -14,7 +14,9 @@ class AdminSecurityHeaders
         $response->headers->set('Cache-Control', 'private, no-store, max-age=0');
         $response->headers->set('Pragma', 'no-cache');
         $response->headers->set('X-Robots-Tag', 'noindex, nofollow');
-        $response->headers->set('X-Frame-Options', 'DENY');
+        $isPdfPreview = $request->routeIs('admin.registrations.pass.preview', 'admin.registrations.certificate.preview')
+            && $response->headers->get('Content-Type') === 'application/pdf';
+        $response->headers->set('X-Frame-Options', $isPdfPreview ? 'SAMEORIGIN' : 'DENY');
         $response->headers->set('X-Content-Type-Options', 'nosniff');
         $response->headers->set('Referrer-Policy', 'same-origin');
 

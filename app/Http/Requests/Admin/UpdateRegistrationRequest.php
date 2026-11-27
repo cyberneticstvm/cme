@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\AttendanceIntention;
 use App\Models\Registration;
 use App\Profession;
 use App\RegistrationStatus;
@@ -38,6 +39,7 @@ class UpdateRegistrationRequest extends FormRequest
             'state' => ['required', 'string', 'max:100'],
             'message' => ['nullable', 'string', 'max:1500'],
             'status' => ['required', Rule::enum(RegistrationStatus::class)],
+            'attendance_intention' => ['sometimes', 'required', Rule::enum(AttendanceIntention::class)],
             'admin_notes' => ['nullable', 'string', 'max:5000'],
         ];
     }

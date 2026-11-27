@@ -1,3 +1,4 @@
+@php($registrationIsOpen = \App\RegistrationDeadline::isOpen())
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -15,7 +16,7 @@
 <a class="skip-link" href="#main">Skip to content</a>
 <x-site-header />
 <main id="main">
-<section class="hero" id="home" aria-label="Welcome to Vision X 2026"><div class="hero-photo"><img class="hero-slide is-active" src="{{ asset('images/eye-hero.jpg') }}" alt="Close-up of a human eye with a detailed blue iris" width="1800" height="1200" fetchpriority="high" data-eye-slide><img class="hero-slide" src="{{ asset('images/clinical-care.jpg') }}" alt="Doctor wearing a stethoscope and using a mobile device" width="1200" height="800" aria-hidden="true"><div class="photo-wash"></div><div class="iris-orbit" aria-hidden="true"><span></span><i></i></div><span class="image-label">A CLOSER LOOK. A GREATER VISION.</span></div><div class="container hero-content"><p class="eyebrow"><span></span> CONTINUING MEDICAL EDUCATION</p><h1>A shared vision.<br>A <em>brighter</em><br>tomorrow.</h1><p class="hero-description">Discover new perspectives in eye care.<br>Connect, learn and move practice forward at<br class="desktop-break"> <strong>VISION X 2026.</strong></p><div class="hero-actions"><a href="{{ route('program-schedule') }}" class="button">View the program schedule <x-icon name="arrow-up-right" /></a><a href="{{ route('registrations.create') }}" class="text-link">Register for free <x-icon name="arrow-right" /></a></div><div class="hero-partners"><img src="{{ asset('images/devi-eye-hospital-transparent.png') }}" alt="Devi Eye Hospital" width="110" height="78"><span>IN ASSOCIATION<br>WITH</span><img src="{{ asset('images/ioa-kerala.png') }}" alt="Indian Optometrists Association, Kerala" width="66" height="69"><div class="partner-name">Indian Optometrists<br>Association <strong>Kerala</strong></div></div></div><div class="slide-controls"><span class="slide-number">01 <i>/ 02</i></span><button data-slide="0" class="slide-dot selected" aria-label="Show eye photograph" aria-pressed="true"></button><button data-slide="1" class="slide-dot" aria-label="Show clinical care photograph" aria-pressed="false"></button><button class="slider-pause" aria-label="Pause slideshow"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4h4v16H6zm8 0h4v16h-4z"/></svg></button></div><span class="hero-side-note">SCIENCE &middot; PRACTICE &middot; CONNECTION</span></section>
+<section class="hero" id="home" aria-label="Welcome to Vision X 2026"><div class="hero-photo"><img class="hero-slide is-active" src="{{ asset('images/eye-hero.jpg') }}" alt="Close-up of a human eye with a detailed blue iris" width="1800" height="1200" fetchpriority="high" data-eye-slide><img class="hero-slide" src="{{ asset('images/clinical-care.jpg') }}" alt="Doctor wearing a stethoscope and using a mobile device" width="1200" height="800" aria-hidden="true"><div class="photo-wash"></div><div class="iris-orbit" aria-hidden="true"><span></span><i></i></div><span class="image-label">A CLOSER LOOK. A GREATER VISION.</span></div><div class="container hero-content"><p class="eyebrow"><span></span> CONTINUING MEDICAL EDUCATION</p><h1>A shared vision.<br>A <em>brighter</em><br>tomorrow.</h1><p class="hero-description">Discover new perspectives in eye care.<br>Connect, learn and move practice forward at<br class="desktop-break"> <strong>VISION X 2026.</strong></p><div class="hero-actions"><a href="{{ route('program-schedule') }}" class="button">View the program schedule <x-icon name="arrow-up-right" /></a><a href="{{ route('registrations.create') }}" class="text-link">{{ $registrationIsOpen ? 'Register for free' : 'Registration closed' }} <x-icon name="arrow-right" /></a></div><div class="hero-partners"><img src="{{ asset('images/devi-eye-hospital-transparent.png') }}" alt="Devi Eye Hospital" width="110" height="78"><span>IN ASSOCIATION<br>WITH</span><img src="{{ asset('images/ioa-kerala.png') }}" alt="Indian Optometrists Association, Kerala" width="66" height="69"><div class="partner-name">Indian Optometrists<br>Association <strong>Kerala</strong></div></div></div><div class="slide-controls"><span class="slide-number">01 <i>/ 02</i></span><button data-slide="0" class="slide-dot selected" aria-label="Show eye photograph" aria-pressed="true"></button><button data-slide="1" class="slide-dot" aria-label="Show clinical care photograph" aria-pressed="false"></button><button class="slider-pause" aria-label="Pause slideshow"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4h4v16H6zm8 0h4v16h-4z"/></svg></button></div><span class="hero-side-note">SCIENCE &middot; PRACTICE &middot; CONNECTION</span></section>
 <section class="event-bar" aria-label="Event at a glance"><div class="container event-bar-inner"><div class="event-detail"><span class="line-icon" aria-hidden="true"><x-icon name="calendar" /></span><div><span class="small-label">SAVE THE DATE</span><strong>06 December 2026</strong><span>Sunday &middot; 8:45 AM–4:30 PM IST</span></div></div><div class="event-detail"><span class="line-icon" aria-hidden="true"><x-icon name="pin" /></span><div><span class="small-label">MEET US IN</span><strong>Gemini Heights Auditorium</strong><span>Sasthamcotta, Kerala</span></div></div><a href="{{ asset('visionx-2026.ics') }}" download class="calendar-link">Add to my calendar <x-icon name="arrow-up-right" /></a></div></section>
 <section class="section about" id="about" data-lazy-section><div class="container about-grid"><div class="about-visual"><x-lazy-image src="{{ asset('images/clinical-care.jpg') }}" alt="Doctor in a white coat with a stethoscope" width="1200" height="800" /><div class="visual-tag"><span class="spark" aria-hidden="true"><x-icon name="spark" /></span><div>Better knowledge.<br><strong>Better eye care.</strong></div></div><span class="vertical-caption">A MEETING OF MINDS. A VISION FOR THE FUTURE.</span></div><div class="about-copy"><p class="eyebrow">WELCOME TO VISION X 2026</p><h2>Advancing eye care.<br><span>Inspiring what&rsquo;s next.</span></h2><p class="lead">Great care begins with a willingness to keep learning.</p><p>VISION X 2026 brings doctors, optometrists and opticians together for a continuing medical education programme in Sasthamcotta, Kerala. A space to explore ideas, share perspectives and strengthen the connections that support everyday eye care.</p><p>Organised by <strong>Devi Eye Hospital</strong> in association with the <strong>Indian Optometrists Association, Kerala</strong>, this is an invitation to look ahead, together.</p><div class="about-bottom"><div><strong>One community.</strong><span>A shared commitment to vision.</span></div><a class="circle-link" href="#community" aria-label="Explore who should attend"><x-icon name="arrow-up-right" /></a></div></div></div></section>
 <section class="expertise-section" id="community" data-lazy-section>
@@ -48,7 +49,7 @@
                 <a href="#programme" class="expertise-link">Find your next connection <span aria-hidden="true"><x-icon name="arrow-up-right" /></span></a>
             </article>
         </div>
-        <div class="expertise-note"><span class="expertise-note-mark" aria-hidden="true"><x-icon name="spark" /></span><p>Different disciplines. <strong>A shared commitment to better vision.</strong></p><a href="{{ route('registrations.create') }}">Be part of VISION X <span aria-hidden="true"><x-icon name="arrow-right" /></span></a></div>
+        <div class="expertise-note"><span class="expertise-note-mark" aria-hidden="true"><x-icon name="spark" /></span><p>Different disciplines. <strong>A shared commitment to better vision.</strong></p><a href="{{ $registrationIsOpen ? route('registrations.create') : route('registrations.recover') }}">{{ $registrationIsOpen ? 'Be part of VISION X' : 'Recover registration ID' }} <span aria-hidden="true"><x-icon name="arrow-right" /></span></a></div>
     </div>
 </section>
 <section class="section programme" id="programme" data-lazy-section><div class="container"><div class="section-heading"><div><p class="eyebrow">EXPAND YOUR PERSPECTIVE</p><h2>Knowledge that goes<br><span>beyond the classroom.</span></h2></div><div><p>A fresh outlook on learning and collaboration.</p><a class="text-link" href="{{ route('program-schedule') }}">View the program schedule <x-icon name="arrow-right" /></a></div></div><div class="programme-grid"><div class="programme-image programme-visual"><span class="programme-photo-accent" aria-hidden="true"></span><x-lazy-image src="{{ asset('images/optometry-examination.jpg') }}" alt="Optometrist performing a slit-lamp eye examination in a modern clinic" width="1536" height="1024" /><div><span>VISION X 2026</span><h3>See more.<br>Think further.</h3></div></div><div class="learning-list"><article><span>01</span><div><h3>Explore new perspectives</h3><p>Make room for fresh ideas in vision science and the evolving landscape of eye care.</p></div><span aria-hidden="true"><x-icon name="arrow-up-right" /></span></article><article><span>02</span><div><h3>Connect knowledge with practice</h3><p>Reflect on how shared clinical understanding can inform everyday professional decisions.</p></div><span aria-hidden="true"><x-icon name="arrow-up-right" /></span></article><article><span>03</span><div><h3>Build meaningful connections</h3><p>Meet a community with a common commitment to vision.</p></div><span aria-hidden="true"><x-icon name="arrow-up-right" /></span></article><p class="programme-note">The day includes optometry talks and hands-on workshops in Low Vision Aid, OCT, Prism, A-Scan and B-Scan.</p></div></div></div></section>
@@ -59,11 +60,11 @@
         <div class="registration-invitation">
             <div class="registration-copy">
                 <p class="eyebrow">MAKE SPACE FOR WHAT&rsquo;S NEXT</p>
-                <span class="registration-availability"><span class="live-dot"></span>Delegate registration is open</span>
+                <span class="registration-availability">@if ($registrationIsOpen)<span class="live-dot"></span>@endif{{ $registrationIsOpen ? 'Delegate registration is open' : 'Delegate registration is closed' }}</span>
                 <h2 id="registration-heading">Your next perspective<br><span>starts here.</span></h2>
                 <p class="registration-description">Step away from the everyday. Join a community of eye care professionals for a day of learning, fresh ideas and meaningful connections.</p>
                 <div class="registration-actions">
-                    <a href="{{ route('registrations.create') }}" class="button">Register for the CME <x-icon name="arrow-up-right" /></a>
+                    <a href="{{ $registrationIsOpen ? route('registrations.create') : route('registrations.recover') }}" class="button">{{ $registrationIsOpen ? 'Register for the CME' : 'Recover registration ID' }} <x-icon name="arrow-up-right" /></a>
                     <a href="{{ route('program-schedule') }}" class="registration-programme-link">Program Schedule <x-icon name="arrow-up-right" /></a>
                 </div>
                 <div class="registration-community"><span>ONE COMMUNITY. A SHARED VISION.</span><p>Doctors <i aria-hidden="true"></i> Optometrists <i aria-hidden="true"></i> Opticians</p></div>
@@ -98,7 +99,7 @@
                 <span class="faq-help-icon"><x-icon name="chat" /></span>
                 <h3>A day worth looking forward to.</h3>
                 <p>Sunday, 6 December 2026<br>Sasthamcotta, Kerala</p>
-                <a href="{{ route('registrations.create') }}">Register for VISION X <x-icon name="arrow-right" /></a>
+                <a href="{{ $registrationIsOpen ? route('registrations.create') : route('registrations.recover') }}">{{ $registrationIsOpen ? 'Register for VISION X' : 'Recover registration ID' }} <x-icon name="arrow-right" /></a>
             </div>
         </div>
         <div class="faq-accordion">
@@ -116,7 +117,16 @@
             </details>
             <details class="faq-item" name="visionx-faq">
                 <summary><span class="faq-number">04</span><span class="faq-question">How can I register?</span><span class="faq-toggle"><x-icon name="plus" /></span></summary>
-                <div class="faq-panel"><span class="faq-category">REGISTRATION</span><p>Registration is free. Complete the online form to receive your registration ID. The organising team will email your delegate pass separately.</p><a href="{{ route('registrations.create') }}">Open the registration form <x-icon name="arrow-right" /></a></div>
+                <div class="faq-panel">
+                    <span class="faq-category">REGISTRATION</span>
+                    @if ($registrationIsOpen)
+                        <p>Registration is free. Complete the online form to receive your registration ID. The organising team will email your delegate pass separately.</p>
+                        <a href="{{ route('registrations.create') }}">Open the registration form <x-icon name="arrow-right" /></a>
+                    @else
+                        <p>Online registration for VISION X 2026 is closed. If you already registered, you can retrieve your registration ID by email.</p>
+                        <a href="{{ route('registrations.recover') }}">Recover registration ID <x-icon name="arrow-right" /></a>
+                    @endif
+                </div>
             </details>
             <details class="faq-item" name="visionx-faq">
                 <summary><span class="faq-number">05</span><span class="faq-question">Where can I see the speakers and agenda?</span><span class="faq-toggle"><x-icon name="plus" /></span></summary>
@@ -128,6 +138,9 @@
 </main>
 <x-site-footer />
 <x-whatsapp-button />
+@if ($registrationIsOpen)
+    <x-registration-deadline-popup :deadline="\App\RegistrationDeadline::at()" />
+@endif
 <x-poster-popup />
 </body>
 </html>

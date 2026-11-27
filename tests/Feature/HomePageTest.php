@@ -13,6 +13,8 @@ class HomePageTest extends TestCase
     #[TestWith(['program-schedule'])]
     public function test_public_pages_offer_free_registration(string $routeName): void
     {
+        $this->travelTo('2026-11-27 12:00:00 UTC');
+
         $this->get(route($routeName))->assertOk()
             ->assertSeeText('Registration is free.')
             ->assertDontSee(['registration-payment', 'visionx-payment-qr.png', 'Rs.500/-']);
@@ -29,6 +31,33 @@ class HomePageTest extends TestCase
             ->assertSee('width="1254" height="1254"', false);
         $this->get(route('program-schedule'))->assertOk()
             ->assertSee('property="og:image" content="'.$posterUrl.'"', false);
+    }
+
+    public function test_homepage_shows_the_registration_notice_before_the_deadline(): void
+    {
+        $this->travelTo('2026-11-30 18:29:59 UTC');
+
+        $response = $this->get(route('home'));
+
+        $response->assertOk()
+            ->assertSeeText('Registration ending soon')
+            ->assertSeeTextInOrder(['Monday, 30 November 2026', '11:59:59 PM Indian Standard Time (IST)'])
+            ->assertSee('datetime="2026-11-30T23:59:59+05:30"', false);
+    }
+
+    #[TestWith(['home'])]
+    #[TestWith(['program-schedule'])]
+    public function test_public_pages_show_registration_closed_after_the_deadline(string $routeName): void
+    {
+        $this->travelTo('2026-11-30 18:30:00 UTC');
+
+        $response = $this->get(route($routeName));
+
+        $response->assertOk()
+            ->assertSeeText('Registration closed')
+            ->assertSeeText('Recover registration ID')
+            ->assertDontSee('id="registration-deadline"', false)
+            ->assertDontSeeText('Registration is free.');
     }
 
     public function test_program_schedule_is_linked_and_publishes_sessions_and_workshops(): void

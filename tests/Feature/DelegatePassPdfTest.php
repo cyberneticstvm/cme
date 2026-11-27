@@ -46,7 +46,17 @@ class DelegatePassPdfTest extends TestCase
     public function test_pass_and_mail_templates_escape_delegate_text_and_include_correct_id(): void
     {
         $registration = $this->issued('<script>delegate</script>');
-        $html = view('passes.delegate', ['registration' => $registration, 'qrDataUri' => app(PassQrCode::class)->dataUri($registration->pass_id)])->render();
+        $html = view('passes.delegate', [
+            'artwork' => '',
+            'badges' => [[
+                'fields' => [
+                    ['lines' => [$registration->full_name], 'size' => 9.5, 'lineHeight' => 10.9],
+                    ['lines' => [$registration->reference], 'size' => 9.5, 'lineHeight' => 10.9],
+                ],
+                'qr' => app(PassQrCode::class)->dataUri($registration->pass_id),
+            ]],
+            'width' => 297.64, 'height' => 420.945, 'artworkWidth' => 273, 'columnShift' => 0, 'fieldWidth' => 94, 'print' => false,
+        ])->render();
         $this->assertStringContainsString('&lt;script&gt;delegate&lt;/script&gt;', $html);
         $this->assertStringNotContainsString('<script>delegate</script>', $html);
         $this->assertStringContainsString($registration->reference, $html);

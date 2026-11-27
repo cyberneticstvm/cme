@@ -6,6 +6,7 @@ use App\Exceptions\RegistrationCapacityReached;
 use App\Http\Requests\StoreRegistrationRequest;
 use App\Models\Registration;
 use App\Profession;
+use App\RegistrationDeadline;
 use App\Services\RegistrationMailer;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
@@ -18,7 +19,11 @@ class RegistrationController extends Controller
 {
     public function create(): View
     {
-        return view('registrations.create', ['professions' => Profession::cases()]);
+        return view('registrations.create', [
+            'professions' => Profession::cases(),
+            'registrationIsOpen' => RegistrationDeadline::isOpen(),
+            'deadline' => RegistrationDeadline::at(),
+        ]);
     }
 
     public function store(StoreRegistrationRequest $request, RegistrationMailer $mailer): RedirectResponse

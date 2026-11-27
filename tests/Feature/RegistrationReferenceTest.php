@@ -49,6 +49,7 @@ class RegistrationReferenceTest extends TestCase
 
     public function test_capacity_limit_never_issues_a_six_digit_id_or_sends_a_false_acknowledgement(): void
     {
+        $this->travelTo('2026-11-27 12:00:00 UTC');
         DB::table('registration_sequences')->where('name', 'visionx-2026')->update(['last_number' => 99998]);
         $last = Registration::factory()->create();
         Mail::fake();

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\AttendanceIntention;
 use App\Exports\RegistrationExcelExport;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\DestroyRegistrationRequest;
@@ -26,6 +27,8 @@ class RegistrationController extends Controller
     {
         $filters = array_filter($request->validated(), fn ($value) => $value !== null && $value !== '');
         $totals = Registration::query()->selectRaw('profession, count(*) as aggregate')->groupBy('profession')->pluck('aggregate', 'profession');
+        $attendanceTotals = Registration::query()->where('status', '!=', RegistrationStatus::Cancelled)
+            ->selectRaw('attendance_intention, count(*) as aggregate')->groupBy('attendance_intention')->pluck('aggregate', 'attendance_intention');
 
         return view('admin.registrations.index', [
             'registrations' => Registration::query()->filtered($filters)->latest('created_at')->latest('id')->paginate(15)->withQueryString(),
@@ -35,12 +38,19 @@ class RegistrationController extends Controller
             'newCount' => Registration::where('status', RegistrationStatus::New)->count(),
             'professions' => Profession::cases(),
             'statuses' => RegistrationStatus::cases(),
+            'attendanceIntentions' => AttendanceIntention::cases(),
+            'attendanceTotals' => $attendanceTotals,
         ]);
     }
 
     public function show(Registration $registration): View
     {
-        return view('admin.registrations.show', ['registration' => $registration, 'professions' => Profession::cases(), 'statuses' => RegistrationStatus::cases()]);
+        return view('admin.registrations.show', [
+            'registration' => $registration,
+            'professions' => Profession::cases(),
+            'statuses' => RegistrationStatus::cases(),
+            'attendanceIntentions' => AttendanceIntention::cases(),
+        ]);
     }
 
     public function update(UpdateRegistrationRequest $request, Registration $registration, RegistrationWorkflowLock $lock, RegistrationPassService $passes, RegistrationCertificateService $certificates): RedirectResponse
@@ -49,6 +59,9 @@ class RegistrationController extends Controller
             $emailChanged = $current->email !== $request->validated('email');
             $current->fill($request->safe()->only(['full_name', 'profession', 'email', 'phone', 'organisation', 'city', 'state', 'message']));
             $current->status = $request->enum('status', RegistrationStatus::class);
+            if ($request->validated('attendance_intention') !== null) {
+                $current->attendance_intention = $request->enum('attendance_intention', AttendanceIntention::class);
+            }
             $current->admin_notes = $request->validated('admin_notes');
             $passChanged = $current->isDirty(['full_name', 'profession', 'email', 'organisation', 'city', 'state'])
                 || $current->status === RegistrationStatus::Cancelled;

@@ -16,11 +16,12 @@ class RegistrationExcelExportTest extends TestCase
 
     public function test_export_is_a_real_xlsx_and_contains_all_matching_rows_beyond_the_current_page(): void
     {
-        Registration::factory()->count(17)->create(['profession' => 'doctor', 'status' => 'reviewed']);
+        Registration::factory()->count(17)->create(['profession' => 'doctor', 'status' => 'reviewed', 'attendance_intention' => 'attending']);
         Registration::factory()->create(['full_name' => 'Excluded Optician', 'profession' => 'optician']);
+        Registration::factory()->create(['full_name' => 'Undecided Doctor', 'profession' => 'doctor', 'status' => 'reviewed', 'attendance_intention' => 'undecided']);
         $this->signIn();
 
-        $response = $this->get(route('admin.registrations.export', ['profession' => 'doctor', 'status' => 'reviewed']));
+        $response = $this->get(route('admin.registrations.export', ['profession' => 'doctor', 'status' => 'reviewed', 'attendance_intention' => 'attending']));
 
         $response->assertOk()->assertDownload()->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
             ->assertHeader('Cache-Control', 'max-age=0, no-store, private');
@@ -36,9 +37,12 @@ class RegistrationExcelExportTest extends TestCase
             $xpath = new DOMXPath($document);
             $xpath->registerNamespace('s', 'http://schemas.openxmlformats.org/spreadsheetml/2006/main');
             $this->assertSame(17, $xpath->query('//s:row[number(@r) >= 5]')->length);
-            $this->assertSame('A4:X21', $xpath->evaluate('string(//s:autoFilter/@ref)'));
+            $this->assertSame('A4:Y21', $xpath->evaluate('string(//s:autoFilter/@ref)'));
             $this->assertSame('A5', $xpath->evaluate('string(//s:pane/@topLeftCell)'));
+            $this->assertSame('Attendance intention', $xpath->evaluate('string(//s:c[@r="Y4"]/s:is/s:t)'));
+            $this->assertSame('Plans to attend', $xpath->evaluate('string(//s:c[@r="Y5"]/s:is/s:t)'));
             $this->assertStringNotContainsString('Excluded Optician', $xml);
+            $this->assertStringNotContainsString('Undecided Doctor', $xml);
             $zip->close();
         } finally {
             unset($zip);
@@ -67,7 +71,7 @@ class RegistrationExcelExportTest extends TestCase
             $this->assertSame('A & B <Clinic>', $xpath->evaluate('string(//s:c[@r="F5"]/s:is/s:t)'));
             $this->assertSame('@unsafe-formula', $xpath->evaluate('string(//s:c[@r="O5"]/s:is/s:t)'));
             $this->assertSame(0, $xpath->query('//s:f')->length);
-            $this->assertSame(24, $xpath->query('//s:row[@r="5"]/s:c[@t="inlineStr"]')->length);
+            $this->assertSame(25, $xpath->query('//s:row[@r="5"]/s:c[@t="inlineStr"]')->length);
             $zip->close();
         } finally {
             unset($zip);
@@ -88,7 +92,7 @@ class RegistrationExcelExportTest extends TestCase
             $zip->open($path);
             $xml = $zip->getFromName('xl/worksheets/sheet1.xml');
             $this->assertStringContainsString('Full name', $xml);
-            $this->assertStringContainsString('A4:X4', $xml);
+            $this->assertStringContainsString('A4:Y4', $xml);
             $zip->close();
         } finally {
             unset($zip);
@@ -123,7 +127,7 @@ class RegistrationExcelExportTest extends TestCase
         }
     }
 
-    public function test_certificate_metadata_is_exported_in_the_final_columns(): void
+    public function test_certificate_metadata_keeps_its_export_columns(): void
     {
         Registration::factory()->create([
             'checked_in_at' => '2026-12-06 03:30:00', 'certificate_number' => 'VX26-PC-12345',
@@ -147,7 +151,7 @@ class RegistrationExcelExportTest extends TestCase
             $this->assertSame('2026-12-06 17:30:00', $xpath->evaluate('string(//s:c[@r="V5"]/s:is/s:t)'));
             $this->assertSame('2026-12-06 17:31:00', $xpath->evaluate('string(//s:c[@r="W5"]/s:is/s:t)'));
             $this->assertSame('delegate@example.test', $xpath->evaluate('string(//s:c[@r="X5"]/s:is/s:t)'));
-            $this->assertSame('A4:X5', $xpath->evaluate('string(//s:autoFilter/@ref)'));
+            $this->assertSame('A4:Y5', $xpath->evaluate('string(//s:autoFilter/@ref)'));
             $zip->close();
         } finally {
             unset($zip);

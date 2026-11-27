@@ -88,8 +88,13 @@
             </ul>
         </div>
         <div class="schedule-registration">
-            <p>Registration is free.</p>
-            <a class="button" href="{{ route('registrations.create') }}">Register for VISION X <x-icon name="arrow-up-right" /></a>
+            @if (\App\RegistrationDeadline::isOpen())
+                <p>Registration is free.</p>
+                <a class="button" href="{{ route('registrations.create') }}">Register for VISION X <x-icon name="arrow-up-right" /></a>
+            @else
+                <p>Registration is closed.</p>
+                <a class="button" href="{{ route('registrations.recover') }}">Recover registration ID <x-icon name="arrow-right" /></a>
+            @endif
         </div>
     </section>
 @endsection

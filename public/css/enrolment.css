@@ -42,6 +42,7 @@
 .enrolment-recovery-panel h2 { font-size: clamp(28px, 3vw, 40px); line-height: 1.15; letter-spacing: -1.5px; color: #082d62; margin: 0 0 16px; }
 .enrolment-recovery-panel h2 span { color: #157ba8; }
 .enrolment-recovery-intro { color: #617d92; font-size: 13px; line-height: 1.8; max-width: 440px; margin-bottom: 25px; }
+.enrolment-closed-action { align-self: flex-start; }
 .enrolment-recovery-form { display: grid; gap: 20px; }
 .enrolment-recovery-form .delegate-submit { justify-self: end; color: #fff; }
 .enrolment-recovery-note { display: flex; align-items: flex-start; gap: 10px; border-top: 1px solid #dfebf4; margin-top: 26px; padding-top: 18px; color: #7691a6; }

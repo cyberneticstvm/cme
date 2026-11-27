@@ -8,6 +8,19 @@
         <a class="admin-stat {{ ($filters['profession'] ?? '') === $profession->value ? 'is-selected' : '' }}" href="{{ route('admin.dashboard', array_merge($filters, ['profession' => $profession->value])) }}"><span class="admin-stat-icon admin-stat-{{ $profession->value }}"><x-profession-icon :profession="$profession->value" /></span><span class="admin-stat-label">{{ $profession->label() }}s</span><strong>{{ number_format($totals[$profession->value] ?? 0) }}</strong><span class="admin-stat-caption">View registrations <x-icon name="arrow-up-right" /></span></a>
     @endforeach
 </div>
+<section class="admin-register-panel admin-attendance-planning" aria-labelledby="attendance-planning-heading">
+    <div class="admin-panel-heading">
+        <div><h2 id="attendance-planning-heading">Attendance planning</h2><p>Totals across all registrations, excluding cancellations.</p></div>
+    </div>
+    <dl class="admin-attendance-totals">
+        @foreach($attendanceIntentions as $intention)
+            <div class="admin-attendance-total admin-intention-{{ $intention->value }}">
+                <dt>{{ $intention->label() }}</dt>
+                <dd>{{ number_format($attendanceTotals[$intention->value] ?? 0) }}</dd>
+            </div>
+        @endforeach
+    </dl>
+</section>
 <section class="admin-register-panel" id="registrations" aria-labelledby="registrations-heading">
     <div class="admin-panel-heading"><div><h2 id="registrations-heading">Registrations <span>{{ number_format($registrations->total()) }}</span></h2><p>{{ $filters ? 'Showing registrations that match your filters.' : 'Every perspective, all in one place.' }}</p></div><span class="admin-event-tag"><span></span>VISION X 2026</span></div>
     @if($errors->any())<div class="admin-form-errors" role="alert" tabindex="-1" data-error-summary>@foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>@endif
@@ -15,14 +28,46 @@
         <div class="admin-search"><label class="admin-sr-only" for="q">Search registrations</label><x-icon name="search" /><input type="search" id="q" name="q" value="{{ $filters['q'] ?? '' }}" placeholder="Search name, email, phone, practice or registration ID" maxlength="100"></div>
         <div class="admin-filter-select"><label for="profession">Profession</label><select id="profession" name="profession"><option value="">All professions</option>@foreach($professions as $profession)<option value="{{ $profession->value }}" @selected(($filters['profession'] ?? '') === $profession->value)>{{ $profession->label() }}s</option>@endforeach</select></div>
         <div class="admin-filter-select"><label for="status">Status</label><select id="status" name="status"><option value="">All statuses</option>@foreach($statuses as $status)<option value="{{ $status->value }}" @selected(($filters['status'] ?? '') === $status->value)>{{ $status->label() }}</option>@endforeach</select></div>
-        <div class="admin-filter-select"><label for="attendance">Attendance</label><select id="attendance" name="attendance"><option value="">All attendance</option><option value="checked_in" @selected(($filters['attendance'] ?? '') === 'checked_in')>Checked in</option><option value="not_checked_in" @selected(($filters['attendance'] ?? '') === 'not_checked_in')>Not checked in</option></select></div>
+        <div class="admin-filter-select"><label for="attendance">Check-in status</label><select id="attendance" name="attendance"><option value="">All check-in statuses</option><option value="checked_in" @selected(($filters['attendance'] ?? '') === 'checked_in')>Checked in</option><option value="not_checked_in" @selected(($filters['attendance'] ?? '') === 'not_checked_in')>Not checked in</option></select></div>
+        <div class="admin-filter-select">
+            <label for="attendance_intention">Attendance intention</label>
+            <select id="attendance_intention" name="attendance_intention">
+                <option value="">All intentions</option>
+                @foreach($attendanceIntentions as $intention)
+                    <option value="{{ $intention->value }}" @selected(($filters['attendance_intention'] ?? '') === $intention->value)>{{ $intention->label() }}</option>
+                @endforeach
+            </select>
+        </div>
         <div class="admin-filter-date"><label for="from">Registered from</label><input type="date" id="from" name="from" value="{{ $filters['from'] ?? '' }}"></div><div class="admin-filter-date"><label for="to">Registered to</label><input type="date" id="to" name="to" value="{{ $filters['to'] ?? '' }}"></div>
         <button class="admin-button admin-button-navy" type="submit"><x-icon name="filter" />Apply filters</button>@if($filters)<a href="{{ route('admin.dashboard') }}" class="admin-clear">Clear all</a>@endif
     </form>
+    @if($total)
+        <form id="admin-print-passes" method="POST" action="{{ route('admin.registrations.passes.print') }}" class="admin-print-passes" data-print-passes>
+            @csrf
+            <div>
+                <h3>Print delegate passes</h3>
+                <p>Select one or two delegates for a single A4 sheet.</p>
+                <p class="admin-print-selection" data-print-selection aria-live="polite"></p>
+            </div>
+            <div class="admin-print-actions">
+                <button type="button" class="admin-clear" data-print-clear hidden>Clear selection</button>
+                <button type="submit" class="admin-button admin-button-navy"><x-icon name="download" />Generate Pass</button>
+            </div>
+            <div data-print-inputs hidden></div>
+        </form>
+    @endif
     @if($registrations->count())
-    <div class="admin-table-wrap"><table class="admin-registration-table"><caption class="admin-sr-only">Delegate registrations matching the current filters</caption><thead><tr><th scope="col">Delegate</th><th scope="col">Profession</th><th scope="col">Practice &amp; location</th><th scope="col">Status</th><th scope="col">Registered</th><th scope="col"><span class="admin-sr-only">Manage</span></th></tr></thead><tbody>
+    <div class="admin-table-wrap"><table class="admin-registration-table"><caption class="admin-sr-only">Delegate registrations matching the current filters</caption><thead><tr><th scope="col">Delegate</th><th scope="col">Profession</th><th scope="col">Practice &amp; location</th><th scope="col">Status</th><th scope="col">Attendance intention</th><th scope="col">Registered</th><th scope="col"><span class="admin-sr-only">Manage</span></th></tr></thead><tbody>
         @foreach($registrations as $registration)
-        <tr><td class="admin-delegate-cell"><span class="admin-table-avatar admin-avatar-{{ $registration->profession->value }}">{{ mb_strtoupper(mb_substr($registration->full_name, 0, 1)) }}</span><div><a href="{{ route('admin.registrations.show', $registration) }}" class="admin-delegate-name">{{ $registration->full_name }}</a><span>{{ $registration->email }}</span><small>{{ $registration->phone }}</small></div></td><td data-label="Profession"><span class="admin-profession-badge admin-badge-{{ $registration->profession->value }}">{{ $registration->profession->label() }}</span></td><td class="admin-practice-cell" data-label="Practice & location"><strong>{{ $registration->organisation ?: 'Independent practice' }}</strong><span>{{ $registration->city }}, {{ $registration->state }}</span></td><td data-label="Status"><span class="admin-status admin-status-{{ $registration->status->value }}"><i></i>{{ $registration->status->label() }}</span><span @class(['admin-attendance-state', 'is-checked-in' => $registration->checked_in_at])>{{ $registration->checked_in_at ? 'Checked in' : 'Not checked in' }}</span>@if($registration->canIssueCertificate())<a class="admin-record-link" href="{{ route('admin.registrations.certificate', $registration) }}">{{ $registration->certificate_sent_at ? 'Certificate emailed' : ($registration->certificate_id ? 'Certificate email pending' : 'Issue certificate') }} <x-icon name="arrow-up-right" /></a>@endif</td><td class="admin-date-cell" data-label="Registered"><time datetime="{{ $registration->created_at->toIso8601String() }}">{{ $registration->created_at->timezone('Asia/Kolkata')->format('d M Y') }}</time><span>{{ $registration->created_at->timezone('Asia/Kolkata')->format('h:i A') }} IST</span></td><td class="admin-row-action"><div class="admin-row-actions"><a href="{{ route('admin.registrations.show', $registration) }}" aria-label="Manage registration for {{ $registration->full_name }}"><span>Manage</span><x-icon name="arrow-up-right" /></a><x-admin-delete-button :registration="$registration" :compact="true" :filters="$filters" /></div></td></tr>
+        <tr><td class="admin-delegate-cell">
+            <label class="admin-pass-select">
+                <input type="checkbox" name="registration_ids[]" form="admin-print-passes" value="{{ $registration->id }}" data-print-pass="{{ $registration->reference }}" aria-label="Select pass for {{ $registration->full_name }}" @disabled(!$registration->canIssuePass())>
+            </label>
+            <span class="admin-table-avatar admin-avatar-{{ $registration->profession->value }}">{{ mb_strtoupper(mb_substr($registration->full_name, 0, 1)) }}</span><div><a href="{{ route('admin.registrations.show', $registration) }}" class="admin-delegate-name">{{ $registration->full_name }}</a><span>{{ $registration->email }}</span><small>{{ $registration->phone }}</small></div></td><td data-label="Profession"><span class="admin-profession-badge admin-badge-{{ $registration->profession->value }}">{{ $registration->profession->label() }}</span></td><td class="admin-practice-cell" data-label="Practice & location"><strong>{{ $registration->organisation ?: 'Independent practice' }}</strong><span>{{ $registration->city }}, {{ $registration->state }}</span></td><td data-label="Status"><span class="admin-status admin-status-{{ $registration->status->value }}"><i></i>{{ $registration->status->label() }}</span><span @class(['admin-attendance-state', 'is-checked-in' => $registration->checked_in_at])>{{ $registration->checked_in_at ? 'Checked in' : 'Not checked in' }}</span>@if($registration->canViewCertificate())<a class="admin-record-link" href="{{ route('admin.registrations.certificate', $registration) }}">{{ $registration->certificate_sent_at ? 'Certificate emailed' : ($registration->certificate_id ? 'Certificate email pending' : 'View certificate') }} <x-icon name="arrow-up-right" /></a>@endif</td>
+            <td data-label="Attendance intention">
+                <span class="admin-attendance-intention admin-intention-{{ $registration->attendance_intention->value }}">{{ $registration->attendance_intention->label() }}</span>
+            </td>
+            <td class="admin-date-cell" data-label="Registered"><time datetime="{{ $registration->created_at->toIso8601String() }}">{{ $registration->created_at->timezone('Asia/Kolkata')->format('d M Y') }}</time><span>{{ $registration->created_at->timezone('Asia/Kolkata')->format('h:i A') }} IST</span></td><td class="admin-row-action"><div class="admin-row-actions"><a href="{{ route('admin.registrations.show', $registration) }}" aria-label="Manage registration for {{ $registration->full_name }}"><span>Manage</span><x-icon name="arrow-up-right" /></a><x-admin-delete-button :registration="$registration" :compact="true" :filters="$filters" /></div></td></tr>
         @endforeach
     </tbody></table></div>
     <div class="admin-pagination"><p>Showing <strong>{{ $registrations->firstItem() }}&ndash;{{ $registrations->lastItem() }}</strong> of <strong>{{ number_format($registrations->total()) }}</strong> registrations</p><nav aria-label="Registration pagination">@if($registrations->onFirstPage())<span aria-disabled="true"><x-icon name="arrow-left" />Previous</span>@else<a href="{{ $registrations->previousPageUrl() }}"><x-icon name="arrow-left" />Previous</a>@endif<span class="admin-current-page">{{ $registrations->currentPage() }} / {{ $registrations->lastPage() }}</span>@if($registrations->hasMorePages())<a href="{{ $registrations->nextPageUrl() }}">Next<x-icon name="arrow-right" /></a>@else<span aria-disabled="true">Next<x-icon name="arrow-right" /></span>@endif</nav></div>

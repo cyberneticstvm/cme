@@ -26,5 +26,5 @@
 </section>
 @endsection
 @section('footer')
-<footer class="enrolment-footer"><div class="container"><span>&copy; {{ now()->year }} VISION X &middot; Devi Eye Hospital</span><nav aria-label="Recovery support"><a href="{{ route('home') }}#faq">Need help? <x-icon name="chat" /></a><a href="{{ route('registrations.create') }}">New registration <x-icon name="arrow-right" /></a></nav></div></footer>
+<footer class="enrolment-footer"><div class="container"><span>&copy; {{ now()->year }} VISION X &middot; Devi Eye Hospital</span><nav aria-label="Recovery support"><a href="{{ route('home') }}#faq">Need help? <x-icon name="chat" /></a>@if (\App\RegistrationDeadline::isOpen())<a href="{{ route('registrations.create') }}">New registration <x-icon name="arrow-right" /></a>@endif</nav></div></footer>
 @endsection

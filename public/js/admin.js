@@ -26,6 +26,74 @@
         if (menu) { menu.open = false; menu.querySelector('summary').focus(); }
     });
 
+    const passSelectionKey = 'visionx.admin.print-pass-selection';
+    document.querySelectorAll('[data-admin-logout]').forEach(form => {
+        form.addEventListener('submit', () => {
+            try { sessionStorage.removeItem(passSelectionKey); } catch { /* Storage may be disabled. */ }
+        });
+    });
+
+    const printForm = document.querySelector('[data-print-passes]');
+    if (printForm) {
+        const checkboxes = [...document.querySelectorAll('[data-print-pass]')];
+        const available = checkboxes.filter(checkbox => !checkbox.disabled);
+        const unavailable = checkboxes.filter(checkbox => checkbox.disabled);
+        const summary = printForm.querySelector('[data-print-selection]');
+        const clear = printForm.querySelector('[data-print-clear]');
+        const inputs = printForm.querySelector('[data-print-inputs]');
+        const generate = printForm.querySelector('button[type="submit"]');
+        const limit = 2;
+        const readSelection = () => {
+            try {
+                const saved = JSON.parse(sessionStorage.getItem(passSelectionKey) ?? '[]');
+                return new Map(saved.slice(0, limit));
+            } catch {
+                return new Map();
+            }
+        };
+        let selection = readSelection();
+
+        const updatePrintSelection = () => {
+            unavailable.forEach(checkbox => selection.delete(checkbox.value));
+            available.forEach(checkbox => {
+                checkbox.checked = selection.has(checkbox.value);
+                checkbox.disabled = selection.size >= limit && !checkbox.checked;
+            });
+            inputs.replaceChildren();
+            for (const id of selection.keys()) {
+                const input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = 'registration_ids[]';
+                input.value = id;
+                inputs.append(input);
+            }
+            summary.textContent = selection.size
+                ? selection.size + ' of ' + limit + ' selected · ' + [...selection.values()].join(', ')
+                : '';
+            clear.hidden = selection.size === 0;
+            generate.disabled = selection.size === 0;
+            try { sessionStorage.setItem(passSelectionKey, JSON.stringify([...selection])); } catch { /* Selection works on the current page. */ }
+        };
+
+        available.forEach(checkbox => {
+            checkbox.removeAttribute('name');
+            checkbox.addEventListener('change', () => {
+                if (!checkbox.checked) { selection.delete(checkbox.value); }
+                else if (selection.size < limit) { selection.set(checkbox.value, checkbox.dataset.printPass); }
+                updatePrintSelection();
+            });
+        });
+        clear.addEventListener('click', () => {
+            selection.clear();
+            updatePrintSelection();
+            available[0]?.focus();
+        });
+        window.addEventListener('pageshow', event => {
+            if (event.persisted) { selection = readSelection(); updatePrintSelection(); }
+        });
+        updatePrintSelection();
+    }
+
     const deleteDialog = document.querySelector('#admin-delete-dialog');
     if (!deleteDialog) { return; }
     const deleteForm = deleteDialog.querySelector('[data-delete-form]');

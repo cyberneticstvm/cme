@@ -22,6 +22,7 @@ class RegistrationTest extends TestCase
     {
         parent::setUp();
         config(['mail.default' => 'smtp', 'services.registration.receiver_email' => 'organiser@example.test']);
+        $this->travelTo('2026-11-27 12:00:00 UTC');
     }
 
     public function test_page_is_public_and_homepage_registration_links_open_the_form(): void
@@ -36,7 +37,6 @@ class RegistrationTest extends TestCase
     public function test_each_profession_can_register_and_receives_both_emails(string $profession): void
     {
         Mail::fake();
-        $this->travelTo(now()->startOfSecond());
         $payload = $this->payload(['profession' => $profession, 'email' => ' ARUN@EXAMPLE.TEST ', 'phone' => '+91 (94970) 05735', 'reference' => 'visitor-supplied', 'notification_sent_at' => now()]);
 
         $response = $this->post(route('registrations.store'), $payload);
@@ -56,6 +56,55 @@ class RegistrationTest extends TestCase
             ->assertSeeText($registration->reference)->assertSeeText('arun@example.test')
             ->assertDontSee(['Rs.500/-', 'Pay with UPI', 'visionx-payment-qr.png'])
             ->assertDontSeeText('Your email acknowledgement is pending')->assertDontSee('@else');
+    }
+
+    public function test_registration_is_accepted_through_the_last_second_in_india(): void
+    {
+        Mail::fake();
+        $this->travelTo('2026-11-30 18:29:59.999999 UTC');
+
+        $response = $this->post(route('registrations.store'), $this->payload());
+
+        $response->assertRedirectToRoute('registrations.thanks');
+        $this->assertDatabaseHas('registrations', ['email' => 'arun@example.test']);
+        Mail::assertSentCount(2);
+    }
+
+    public function test_a_form_submitted_at_midnight_in_india_redirects_to_the_closed_page(): void
+    {
+        Mail::fake();
+        $this->travelTo('2026-11-30 18:30:00 UTC');
+
+        $response = $this->post(route('registrations.store'), $this->payload());
+
+        $response->assertStatus(303)->assertRedirectToRoute('registrations.create')->assertSessionMissing('registration_receipt');
+        $this->assertDatabaseEmpty('registrations');
+        Mail::assertNothingSent();
+    }
+
+    public function test_a_direct_json_submission_after_the_deadline_returns_410(): void
+    {
+        Mail::fake();
+        $this->travelTo('2026-11-30 18:30:00 UTC');
+
+        $response = $this->postJson(route('registrations.store'), $this->payload());
+
+        $response->assertGone()->assertExactJson(['message' => 'Registration for VISION X 2026 is closed.']);
+        $this->assertDatabaseEmpty('registrations');
+        Mail::assertNothingSent();
+    }
+
+    public function test_registration_page_offers_id_recovery_after_the_deadline(): void
+    {
+        $this->travelTo('2026-11-30 18:30:00 UTC');
+
+        $response = $this->get(route('registrations.create'));
+
+        $response->assertOk()
+            ->assertSeeText('Registration is closed')
+            ->assertSeeText('30 November 2026 at 11:59:59 PM IST')
+            ->assertSee('href="'.route('registrations.recover').'"', false)
+            ->assertDontSee('data-registration-form', false);
     }
 
     public function test_legacy_payment_link_redirects_to_registration_id_recovery(): void

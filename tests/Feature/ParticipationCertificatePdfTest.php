@@ -19,9 +19,9 @@ class ParticipationCertificatePdfTest extends TestCase
 {
     use LazilyRefreshDatabase;
 
-    public function test_pdf_renderer_rejects_a_registration_without_attendance(): void
+    public function test_pdf_renderer_rejects_a_cancelled_registration(): void
     {
-        $registration = Registration::factory()->create();
+        $registration = Registration::factory()->create(['status' => 'cancelled']);
 
         $this->expectException(ValidationException::class);
         app(ParticipationCertificatePdf::class)->render($registration);
@@ -44,6 +44,7 @@ class ParticipationCertificatePdfTest extends TestCase
         preg_match('/\/Count\s+([1-9][0-9]*)/', $bytes, $pageCount);
         $this->assertSame('1', $pageCount[1] ?? null, 'Participation certificates must fit on one page.');
         $this->assertMatchesRegularExpression('/\/MediaBox\s*\[0(?:\.\d+)? 0(?:\.\d+)? 841\.\d+ 595\.\d+\]/', $bytes);
+        $this->assertStringContainsString('+AlexBrush-Regular', $bytes);
         $this->assertGreaterThan(15000, strlen($bytes));
     }
 

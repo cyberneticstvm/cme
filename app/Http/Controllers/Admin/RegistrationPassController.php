@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\PrintDelegatePassesRequest;
 use App\Models\Registration;
 use App\Services\DelegatePassPdf;
 use App\Services\PassQrCode;
@@ -20,7 +21,30 @@ class RegistrationPassController extends Controller
 {
     public function show(Registration $registration): View
     {
-        return view('admin.registrations.pass', ['registration' => $registration, 'pdfAvailable' => class_exists(Dompdf::class)]);
+        return view('admin.registrations.pass', [
+            'registration' => $registration,
+            'pdfAvailable' => class_exists(Dompdf::class),
+            'passReady' => $registration->canIssuePass() && $this->hasPreparedPass($registration),
+        ]);
+    }
+
+    public function preparePreview(Registration $registration, RegistrationPassService $passes): RedirectResponse
+    {
+        $passes->prepare($registration);
+
+        return to_route('admin.registrations.pass', $registration)->with('status', 'Pass preview is ready.');
+    }
+
+    public function preview(Registration $registration, RegistrationWorkflowLock $lock, DelegatePassPdf $pdf): Response
+    {
+        return $this->showPdf($registration, $lock, $pdf, 'inline');
+    }
+
+    public function print(PrintDelegatePassesRequest $request, RegistrationPassService $passes): Response
+    {
+        $ids = array_map('intval', $request->validated('registration_ids'));
+
+        return $this->pdfResponse($passes->generatePrintSheet($ids), 'VISION-X-2026-print-passes.pdf', 'attachment');
     }
 
     public function sendPass(Registration $registration, RegistrationPassService $passes): RedirectResponse
@@ -42,16 +66,31 @@ class RegistrationPassController extends Controller
 
     public function download(Registration $registration, RegistrationWorkflowLock $lock, DelegatePassPdf $pdf): Response
     {
-        return $lock->run($registration, function (Registration $current) use ($pdf): Response {
-            abort_unless($current->canIssuePass(), 403);
-            abort_unless($current->passPath() && $current->pass_qr_version === PassQrCode::VERSION
-                && $current->pass_issued_at && Storage::disk('passes')->exists($current->passPath()), 404);
+        return $this->showPdf($registration, $lock, $pdf, 'attachment');
+    }
 
-            return response($pdf->render($current), 200, [
-                'Content-Type' => 'application/pdf',
-                'Content-Disposition' => 'attachment; filename="VISION-X-2026-pass-'.$current->reference.'.pdf"',
-                'Cache-Control' => 'private, no-store',
-            ]);
+    private function showPdf(Registration $registration, RegistrationWorkflowLock $lock, DelegatePassPdf $pdf, string $disposition): Response
+    {
+        return $lock->run($registration, function (Registration $current) use ($pdf, $disposition): Response {
+            abort_unless($current->canIssuePass(), 403);
+            abort_unless($this->hasPreparedPass($current), 404);
+
+            return $this->pdfResponse($pdf->render($current), 'VISION-X-2026-pass-'.$current->reference.'.pdf', $disposition);
         });
+    }
+
+    private function hasPreparedPass(Registration $registration): bool
+    {
+        return $registration->passPath() && $registration->pass_qr_version === PassQrCode::VERSION
+            && $registration->pass_issued_at && Storage::disk('passes')->exists($registration->passPath());
+    }
+
+    private function pdfResponse(string $bytes, string $filename, string $disposition): Response
+    {
+        return response($bytes, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => $disposition.'; filename="'.$filename.'"',
+            'Cache-Control' => 'private, no-store',
+        ]);
     }
 }

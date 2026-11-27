@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\AttendanceIntention;
 use App\Profession;
 use App\RegistrationStatus;
 use App\Services\RegistrationReferenceGenerator;
@@ -44,6 +45,9 @@ class Registration extends Model
         if (! empty($filters['status'])) {
             $query->where('status', $filters['status']);
         }
+        if (! empty($filters['attendance_intention'])) {
+            $query->where('attendance_intention', $filters['attendance_intention']);
+        }
         if (($filters['attendance'] ?? '') === 'checked_in') {
             $query->whereNotNull('checked_in_at');
         } elseif (($filters['attendance'] ?? '') === 'not_checked_in') {
@@ -62,9 +66,14 @@ class Registration extends Model
         return $this->status !== RegistrationStatus::Cancelled;
     }
 
+    public function canViewCertificate(): bool
+    {
+        return $this->status !== RegistrationStatus::Cancelled;
+    }
+
     public function canIssueCertificate(): bool
     {
-        return $this->checked_in_at !== null && $this->status !== RegistrationStatus::Cancelled;
+        return $this->canViewCertificate() && $this->checked_in_at !== null;
     }
 
     public function certificatePath(): ?string
@@ -83,6 +92,7 @@ class Registration extends Model
         return [
             'profession' => Profession::class,
             'status' => RegistrationStatus::class,
+            'attendance_intention' => AttendanceIntention::class,
             'pass_issued_at' => 'immutable_datetime',
             'pass_qr_version' => 'integer',
             'checked_in_at' => 'immutable_datetime',

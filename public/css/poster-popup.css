@@ -85,3 +85,76 @@
     .poster-event-details strong{font-size:12px}
     .poster-actions>a{min-height:28px}
 }
+
+.registration-deadline-dialog {
+    width: min(540px, calc(100% - 28px));
+    overflow-y: auto;
+    background: radial-gradient(ellipse at top right, #174c83, transparent 65%), var(--navy);
+}
+.registration-deadline-dialog .poster-close {
+    background: #ffffff12;
+    border-color: #ffffff38;
+    color: #fff;
+}
+.registration-deadline-dialog .poster-close:hover { background: #ffffff28; }
+.registration-deadline-copy { padding: clamp(24px, 6vw, 44px); }
+.registration-deadline-copy .eyebrow {
+    padding-right: 40px;
+    margin-bottom: 14px;
+    color: #c4dff3;
+    font-size: 11px;
+    letter-spacing: .13em;
+}
+.registration-deadline-copy h2 {
+    color: #fff;
+    font-size: clamp(29px, 6.5vw, 42px);
+    line-height: 1.13;
+    letter-spacing: -.04em;
+}
+.registration-deadline-copy h2 span { display: block; color: #ffae74; }
+.registration-deadline-copy > p:not(.eyebrow) {
+    margin-top: 12px;
+    color: #d1e3f2;
+    font-size: 15px;
+    line-height: 1.55;
+}
+.registration-deadline-date {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 16px;
+    margin: 22px 0;
+    border: 1px solid #ffffff38;
+    border-radius: 10px;
+    background: #ffffff0d;
+}
+.registration-deadline-date .icon { width: 24px; height: 24px; flex: none; color: #ffae74; }
+.registration-deadline-date strong { display: block; margin-bottom: 3px; font-size: 16px; }
+.registration-deadline-date time span { color: #d1e3f2; font-size: 13px; line-height: 1.5; }
+.registration-deadline-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
+.registration-deadline-actions .button {
+    min-height: 44px;
+    border-radius: 7px;
+    padding: 12px 16px;
+    gap: 10px;
+    background: #ffae74;
+    border-color: #ffae74;
+    color: var(--deep);
+    font-size: 14px;
+}
+.registration-deadline-actions .button:hover { background: #ffc49b; border-color: #ffc49b; }
+.registration-deadline-actions button {
+    min-height: 44px;
+    padding: 4px 0;
+    background: transparent;
+    border: 0;
+    color: #d1e3f2;
+    font: inherit;
+    font-size: 13px;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+.registration-deadline-actions button:hover { color: #fff; }
+@media (max-width: 420px) {
+    .registration-deadline-actions { flex-direction: column; align-items: stretch; gap: 2px; }
+}
