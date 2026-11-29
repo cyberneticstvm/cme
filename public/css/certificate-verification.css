@@ -1,0 +1,112 @@
+.verification-page {
+    padding-block: clamp(28px, 6vw, 72px);
+    background: #eef5fb;
+}
+
+.verification-card {
+    width: min(calc(100% - 32px), 920px);
+    margin-inline: auto;
+    padding: 0;
+    overflow: hidden;
+    background: #fff;
+    border: 1px solid #dce7f2;
+    border-radius: 20px;
+    box-shadow: 0 16px 48px #092d6212;
+}
+
+.verification-header {
+    padding: clamp(24px, 5vw, 52px);
+    color: #fff;
+    background: #092d62;
+    border-bottom: 4px solid #efa24f;
+}
+
+.verification-header h1 {
+    margin: 16px 0 8px;
+    color: inherit;
+    font-size: clamp(30px, 5vw, 54px);
+    line-height: 1.12;
+    overflow-wrap: anywhere;
+}
+
+.verification-header p {
+    margin: 0;
+    color: #d6e6f9;
+}
+
+.verification-header .verification-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 12px;
+    color: #ddf9ef;
+    background: #235263;
+    border-radius: 30px;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.verification-status .icon, .verification-schedule .icon {
+    width: 15px;
+    height: 15px;
+}
+
+.verification-details {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.verification-details section {
+    padding: clamp(24px, 5vw, 44px);
+}
+
+.verification-details section + section {
+    border-inline-start: 1px solid #e1eaf2;
+}
+
+.verification-details h2 {
+    margin: 0 0 18px;
+    color: #092d62;
+    font-size: 21px;
+    line-height: 1.25;
+}
+
+.verification-details dl,
+.verification-details dd {
+    margin: 0;
+}
+
+.verification-details dl > div + div {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid #edf1f6;
+}
+
+.verification-details dt {
+    margin-bottom: 2px;
+    color: #536780;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.verification-details dd {
+    color: #172c48;
+    font-weight: 650;
+    overflow-wrap: anywhere;
+}
+
+.verification-schedule {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 20px;
+    color: #0a56a3;
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+@media (max-width: 640px) {
+    .verification-details { grid-template-columns: minmax(0, 1fr); }
+    .verification-details section + section { border-inline-start: 0; border-top: 1px solid #e1eaf2; }
+}

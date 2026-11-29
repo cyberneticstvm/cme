@@ -38,7 +38,16 @@
                 @endforeach
             </select>
         </div>
-        <div class="admin-filter-date"><label for="from">Registered from</label><input type="date" id="from" name="from" value="{{ $filters['from'] ?? '' }}"></div><div class="admin-filter-date"><label for="to">Registered to</label><input type="date" id="to" name="to" value="{{ $filters['to'] ?? '' }}"></div>
+        <div class="admin-filter-date">
+            <label for="from">Registered from</label>
+            <small id="from-hint">First date to include</small>
+            <input type="date" id="from" name="from" value="{{ $filters['from'] ?? '' }}" aria-describedby="from-hint">
+        </div>
+        <div class="admin-filter-date">
+            <label for="to">Registered to</label>
+            <small id="to-hint">Last date to include</small>
+            <input type="date" id="to" name="to" value="{{ $filters['to'] ?? '' }}" aria-describedby="to-hint">
+        </div>
         <button class="admin-button admin-button-navy" type="submit"><x-icon name="filter" />Apply filters</button>@if($filters)<a href="{{ route('admin.dashboard') }}" class="admin-clear">Clear all</a>@endif
     </form>
     @if($total)
@@ -63,7 +72,7 @@
             <label class="admin-pass-select">
                 <input type="checkbox" name="registration_ids[]" form="admin-print-passes" value="{{ $registration->id }}" data-print-pass="{{ $registration->reference }}" aria-label="Select pass for {{ $registration->full_name }}" @disabled(!$registration->canIssuePass())>
             </label>
-            <span class="admin-table-avatar admin-avatar-{{ $registration->profession->value }}">{{ mb_strtoupper(mb_substr($registration->full_name, 0, 1)) }}</span><div><a href="{{ route('admin.registrations.show', $registration) }}" class="admin-delegate-name">{{ $registration->full_name }}</a><span>{{ $registration->email }}</span><small>{{ $registration->phone }}</small></div></td><td data-label="Profession"><span class="admin-profession-badge admin-badge-{{ $registration->profession->value }}">{{ $registration->profession->label() }}</span></td><td class="admin-practice-cell" data-label="Practice & location"><strong>{{ $registration->organisation ?: 'Independent practice' }}</strong><span>{{ $registration->city }}, {{ $registration->state }}</span></td><td data-label="Status"><span class="admin-status admin-status-{{ $registration->status->value }}"><i></i>{{ $registration->status->label() }}</span><span @class(['admin-attendance-state', 'is-checked-in' => $registration->checked_in_at])>{{ $registration->checked_in_at ? 'Checked in' : 'Not checked in' }}</span>@if($registration->canViewCertificate())<a class="admin-record-link" href="{{ route('admin.registrations.certificate', $registration) }}">{{ $registration->certificate_sent_at ? 'Certificate emailed' : ($registration->certificate_id ? 'Certificate email pending' : 'View certificate') }} <x-icon name="arrow-up-right" /></a>@endif</td>
+            <span class="admin-table-avatar admin-avatar-{{ $registration->profession->value }}">{{ mb_strtoupper(mb_substr($registration->full_name, 0, 1)) }}</span><div><a href="{{ route('admin.registrations.show', $registration) }}" class="admin-delegate-name">{{ $registration->full_name }}</a><span>{{ $registration->email }}</span><small>{{ $registration->phone }}</small></div></td><td data-label="Profession"><span class="admin-profession-badge admin-badge-{{ $registration->profession->value }}">{{ $registration->profession->label() }}</span></td><td class="admin-practice-cell" data-label="Practice & location"><strong>{{ $registration->organisation ?: 'Independent practice' }}</strong><span>{{ $registration->city }}, {{ $registration->state }}</span></td><td data-label="Status"><span class="admin-status admin-status-{{ $registration->status->value }}"><i></i>{{ $registration->status->label() }}</span><span @class(['admin-attendance-state', 'is-checked-in' => $registration->checked_in_at])>{{ $registration->checked_in_at ? 'Checked in' : 'Not checked in' }}</span>@if($registration->canIssueCertificate())<a class="admin-record-link" href="{{ route('admin.registrations.certificate', $registration) }}">{{ $registration->certificate_sent_at ? 'Certificate emailed' : ($registration->certificate_id ? 'Certificate email pending' : 'View certificate') }} <x-icon name="arrow-up-right" /></a>@endif</td>
             <td data-label="Attendance intention">
                 <span class="admin-attendance-intention admin-intention-{{ $registration->attendance_intention->value }}">{{ $registration->attendance_intention->label() }}</span>
             </td>

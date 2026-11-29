@@ -2,8 +2,10 @@
 
 namespace App\Services;
 
+use App\ManualCheckInDeadline;
 use App\Models\Registration;
 use App\RegistrationStatus;
+use Illuminate\Validation\ValidationException;
 
 class RegistrationCheckInService
 {
@@ -45,6 +47,36 @@ class RegistrationCheckInService
                 'state' => 'checked_in', 'heading' => 'Check-in confirmed',
                 'message' => 'Attendance has been recorded. Welcome this delegate to VISION X 2026.',
             ]);
+        });
+    }
+
+    public function updateManually(Registration $registration, bool $checkedIn, string $operator, RegistrationCertificateService $certificates): void
+    {
+        $this->lock->run($registration, function (Registration $current) use ($checkedIn, $operator, $certificates): void {
+            if ($checkedIn && $current->status === RegistrationStatus::Cancelled) {
+                throw ValidationException::withMessages(['checked_in' => 'Cancelled registrations cannot be checked in.']);
+            }
+
+            $checkedInAt = $checkedIn ? now() : null;
+            if ($checkedInAt !== null && ! ManualCheckInDeadline::isOpen($checkedInAt)) {
+                throw ValidationException::withMessages(['checked_in' => ManualCheckInDeadline::CLOSED_MESSAGE]);
+            }
+
+            if ($checkedIn === ($current->checked_in_at !== null)) {
+                return;
+            }
+
+            $current->forceFill([
+                'checked_in_at' => $checkedInAt,
+                'checked_in_by' => $checkedIn ? mb_substr($operator, 0, 120) : null,
+                'checked_in_pass_id' => null,
+            ]);
+
+            if (! $checkedIn) {
+                $certificates->revoke($current);
+            }
+
+            $current->save();
         });
     }
 

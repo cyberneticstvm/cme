@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Auth\EnvironmentAdminProvider;
 use App\Models\Registration;
 use DOMDocument;
 use DOMXPath;
@@ -19,7 +18,7 @@ class RegistrationExcelExportTest extends TestCase
         Registration::factory()->count(17)->create(['profession' => 'doctor', 'status' => 'reviewed', 'attendance_intention' => 'attending']);
         Registration::factory()->create(['full_name' => 'Excluded Optician', 'profession' => 'optician']);
         Registration::factory()->create(['full_name' => 'Undecided Doctor', 'profession' => 'doctor', 'status' => 'reviewed', 'attendance_intention' => 'undecided']);
-        $this->signIn();
+        $this->signInAsAdmin();
 
         $response = $this->get(route('admin.registrations.export', ['profession' => 'doctor', 'status' => 'reviewed', 'attendance_intention' => 'attending']));
 
@@ -53,7 +52,7 @@ class RegistrationExcelExportTest extends TestCase
     public function test_export_preserves_phone_numbers_and_never_evaluates_submitted_text_as_formulas(): void
     {
         Registration::factory()->create(['full_name' => '=HYPERLINK("https://example.test")', 'profession' => 'optometrist', 'phone' => '+919497005735', 'organisation' => 'A & B <Clinic>', 'message' => '+SUM(1,2)', 'admin_notes' => '@unsafe-formula']);
-        $this->signIn();
+        $this->signInAsAdmin();
 
         $response = $this->get(route('admin.registrations.export'));
 
@@ -81,7 +80,7 @@ class RegistrationExcelExportTest extends TestCase
 
     public function test_export_with_no_matches_is_a_valid_empty_workbook_with_headers(): void
     {
-        $this->signIn();
+        $this->signInAsAdmin();
 
         $response = $this->get(route('admin.registrations.export', ['q' => 'no-matches']));
 
@@ -103,7 +102,7 @@ class RegistrationExcelExportTest extends TestCase
     public function test_export_includes_pass_delivery_and_excludes_legacy_payment_details(): void
     {
         Registration::factory()->create(['payment_amount' => '1250.50', 'payment_reference' => 'PAYMENT-TEST', 'pass_sent_at' => now(), 'pass_sent_to' => 'delegate@example.test']);
-        $this->signIn();
+        $this->signInAsAdmin();
         $response = $this->get(route('admin.registrations.export'));
         $response->assertOk()->assertDownload();
         $path = $response->baseResponse->getFile()->getPathname();
@@ -134,7 +133,7 @@ class RegistrationExcelExportTest extends TestCase
             'certificate_issued_at' => '2026-12-06 12:00:00', 'certificate_sent_at' => '2026-12-06 12:01:00',
             'certificate_sent_to' => 'delegate@example.test',
         ]);
-        $this->signIn();
+        $this->signInAsAdmin();
 
         $response = $this->get(route('admin.registrations.export'));
 
@@ -157,12 +156,5 @@ class RegistrationExcelExportTest extends TestCase
             unset($zip);
             unlink($path);
         }
-    }
-
-    private function signIn(): void
-    {
-        config(['admin.username' => 'event-admin', 'admin.password' => 'Simple-Test#42']);
-        $provider = app(EnvironmentAdminProvider::class);
-        $this->actingAs($provider->retrieveById($provider->identifier()), 'admin')->withSession(['admin_last_activity' => now()->timestamp]);
     }
 }

@@ -66,19 +66,20 @@ class Registration extends Model
         return $this->status !== RegistrationStatus::Cancelled;
     }
 
-    public function canViewCertificate(): bool
-    {
-        return $this->status !== RegistrationStatus::Cancelled;
-    }
-
     public function canIssueCertificate(): bool
     {
-        return $this->canViewCertificate() && $this->checked_in_at !== null;
+        return $this->status !== RegistrationStatus::Cancelled && $this->checked_in_at !== null;
+    }
+
+    public function hasVerifiableCertificate(): bool
+    {
+        return $this->canIssueCertificate() && filled($this->certificate_id)
+            && filled($this->certificate_number) && $this->certificate_issued_at !== null;
     }
 
     public function certificatePath(): ?string
     {
-        return $this->certificate_id ? $this->certificate_id.'.pdf' : null;
+        return $this->certificate_id ? $this->certificate_id.'-v4.pdf' : null;
     }
 
     public function passPath(): ?string

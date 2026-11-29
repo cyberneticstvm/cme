@@ -26,20 +26,24 @@ class RegistrationCertificateService
     {
         return $this->lock->run($registration, function (Registration $current) use ($issuer): bool {
             $this->assertEligible($current);
-            if (! $current->certificate_id || ! Storage::disk('certificates')->exists($current->certificatePath())) {
+            if (! $current->hasVerifiableCertificate()) {
                 $this->revoke($current);
                 $current->certificate_id = (string) Str::uuid();
                 $current->certificate_number = 'VX26-PC-'.$current->reference;
                 $current->certificate_issued_at = now();
                 $current->certificate_issued_by = mb_substr($issuer, 0, 120);
-                $bytes = $this->pdf->render($current);
-                if (! Storage::disk('certificates')->put($current->certificatePath(), $bytes)) {
+            }
+
+            $disk = Storage::disk('certificates');
+            $path = $current->certificatePath();
+            if (! $disk->exists($path)) {
+                if (! $disk->put($path, $this->pdf->render($current))) {
                     throw new RuntimeException('Unable to store the participation certificate.');
                 }
                 try {
                     $current->save();
                 } catch (Throwable $exception) {
-                    Storage::disk('certificates')->delete($current->certificatePath());
+                    $disk->delete($path);
                     throw $exception;
                 }
             }
@@ -57,8 +61,13 @@ class RegistrationCertificateService
 
     public function revoke(Registration $registration): void
     {
-        if ($registration->certificatePath()) {
-            Storage::disk('certificates')->delete($registration->certificatePath());
+        if ($registration->certificate_id) {
+            Storage::disk('certificates')->delete([
+                $registration->certificatePath(),
+                $registration->certificate_id.'-v3.pdf',
+                $registration->certificate_id.'-v2.pdf',
+                $registration->certificate_id.'.pdf',
+            ]);
         }
         $registration->certificate_id = null;
         $registration->certificate_number = null;

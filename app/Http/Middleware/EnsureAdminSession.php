@@ -2,7 +2,6 @@
 
 namespace App\Http\Middleware;
 
-use App\Auth\EnvironmentAdminProvider;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -15,7 +14,10 @@ class EnsureAdminSession
         $guard = Auth::guard('admin');
         $lastActivity = $request->session()->get('admin_last_activity');
         $timeout = max(1, (int) config('admin.session_timeout')) * 60;
-        $authenticated = $guard->check() && hash_equals(app(EnvironmentAdminProvider::class)->identifier(), (string) $guard->id());
+        $sessionPasswordHash = $request->session()->get('password_hash_admin');
+        $passwordHash = $guard->user()?->getAuthPassword();
+        $authenticated = is_string($sessionPasswordHash) && $passwordHash !== null
+            && hash_equals($guard->hashPasswordForCookie($passwordHash), $sessionPasswordHash);
 
         if (! $authenticated || ! is_int($lastActivity) || now()->timestamp - $lastActivity >= $timeout) {
             $guard->logout();

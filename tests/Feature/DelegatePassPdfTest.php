@@ -55,7 +55,7 @@ class DelegatePassPdfTest extends TestCase
                 ],
                 'qr' => app(PassQrCode::class)->dataUri($registration->pass_id),
             ]],
-            'width' => 297.64, 'height' => 420.945, 'artworkWidth' => 273, 'columnShift' => 0, 'fieldWidth' => 94, 'print' => false,
+            'width' => 297.64, 'height' => 420.945, 'artworkWidth' => 273, 'fieldWidth' => 94, 'print' => false,
         ])->render();
         $this->assertStringContainsString('&lt;script&gt;delegate&lt;/script&gt;', $html);
         $this->assertStringNotContainsString('<script>delegate</script>', $html);

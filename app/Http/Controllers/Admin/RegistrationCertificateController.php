@@ -25,7 +25,7 @@ class RegistrationCertificateController extends Controller
     public function store(Registration $registration, RegistrationCertificateService $certificates): RedirectResponse
     {
         try {
-            $sent = $certificates->generateAndSend($registration, (string) config('admin.username'));
+            $sent = $certificates->generateAndSend($registration, auth('admin')->user()->username);
         } catch (ValidationException $exception) {
             throw $exception;
         } catch (Throwable $exception) {
@@ -52,7 +52,7 @@ class RegistrationCertificateController extends Controller
     private function showPdf(Registration $registration, RegistrationWorkflowLock $lock, ParticipationCertificatePdf $pdf, string $disposition): Response
     {
         return $lock->run($registration, function (Registration $current) use ($pdf, $disposition): Response {
-            abort_unless($current->canViewCertificate(), 403, 'Certificates are available for active registrations.');
+            abort_unless($current->canIssueCertificate(), 403, 'Certificates are available only for checked-in delegates with an active registration.');
 
             $disk = Storage::disk('certificates');
             $path = $current->certificatePath();

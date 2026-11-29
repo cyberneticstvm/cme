@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\DestroyRegistrationRequest;
 use App\Http\Requests\Admin\RegistrationFilterRequest;
 use App\Http\Requests\Admin\UpdateRegistrationRequest;
+use App\ManualCheckInDeadline;
 use App\Models\Registration;
 use App\Profession;
 use App\RegistrationStatus;
@@ -50,6 +51,7 @@ class RegistrationController extends Controller
             'professions' => Profession::cases(),
             'statuses' => RegistrationStatus::cases(),
             'attendanceIntentions' => AttendanceIntention::cases(),
+            'manualCheckInOpen' => ManualCheckInDeadline::isOpen(),
         ]);
     }
 

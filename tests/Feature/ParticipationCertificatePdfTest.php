@@ -19,9 +19,11 @@ class ParticipationCertificatePdfTest extends TestCase
 {
     use LazilyRefreshDatabase;
 
-    public function test_pdf_renderer_rejects_a_cancelled_registration(): void
+    #[TestWith(['new', null])]
+    #[TestWith(['cancelled', '2026-12-06 03:30:00'])]
+    public function test_pdf_renderer_requires_active_checked_in_registration(string $status, ?string $checkedInAt): void
     {
-        $registration = Registration::factory()->create(['status' => 'cancelled']);
+        $registration = Registration::factory()->create(['status' => $status, 'checked_in_at' => $checkedInAt]);
 
         $this->expectException(ValidationException::class);
         app(ParticipationCertificatePdf::class)->render($registration);
@@ -44,7 +46,8 @@ class ParticipationCertificatePdfTest extends TestCase
         preg_match('/\/Count\s+([1-9][0-9]*)/', $bytes, $pageCount);
         $this->assertSame('1', $pageCount[1] ?? null, 'Participation certificates must fit on one page.');
         $this->assertMatchesRegularExpression('/\/MediaBox\s*\[0(?:\.\d+)? 0(?:\.\d+)? 841\.\d+ 595\.\d+\]/', $bytes);
-        $this->assertStringContainsString('+AlexBrush-Regular', $bytes);
+        $this->assertStringContainsString('+DejaVuSans-Bold', $bytes);
+        $this->assertStringContainsString(route('certificates.verify', $registration->certificate_id), $bytes);
         $this->assertGreaterThan(15000, strlen($bytes));
     }
 

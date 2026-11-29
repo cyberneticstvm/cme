@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Auth\EnvironmentAdminProvider;
 use App\Mail\DelegatePass;
 use App\Models\Registration;
 use App\Services\DelegatePassPdf;
@@ -26,7 +25,7 @@ class RegistrationPassTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['admin.username' => 'event-admin', 'admin.password' => 'Simple-Test#42', 'mail.default' => 'smtp']);
+        config(['mail.default' => 'smtp']);
         Mail::fake();
         Storage::fake('passes');
     }
@@ -60,7 +59,7 @@ class RegistrationPassTest extends TestCase
     public function test_cancelled_registrations_cannot_generate_or_download_passes(): void
     {
         $registration = Registration::factory()->create(['status' => 'cancelled']);
-        $this->signIn();
+        $this->signInAsAdmin();
         $this->post(route('admin.registrations.pass.send', $registration))->assertSessionHasErrors('registration');
         $this->get(route('admin.registrations.pass.download', $registration))->assertForbidden();
         $this->assertNull($registration->fresh()->pass_id);
@@ -79,7 +78,7 @@ class RegistrationPassTest extends TestCase
     public function test_admin_can_generate_a_private_pdf_and_email_only_the_registered_delegate(): void
     {
         $registration = Registration::factory()->create();
-        $this->signIn();
+        $this->signInAsAdmin();
         $this->mock(DelegatePassPdf::class)->shouldReceive('render')->times(3)->andReturn('%PDF-1.4 test document');
         $this->post(route('admin.registrations.pass.send', $registration), ['email' => 'attacker@example.test'])
             ->assertRedirectToRoute('admin.registrations.pass', $registration)->assertSessionHasNoErrors();
@@ -101,7 +100,7 @@ class RegistrationPassTest extends TestCase
     public function test_log_transport_retains_pdf_but_leaves_email_pending(): void
     {
         $registration = Registration::factory()->create();
-        $this->signIn();
+        $this->signInAsAdmin();
         config(['mail.default' => 'log']);
         $this->mock(DelegatePassPdf::class)->shouldReceive('render')->once()->andReturn('%PDF-1.4 test');
         $this->post(route('admin.registrations.pass.send', $registration))->assertSessionHas('warning');
@@ -118,7 +117,7 @@ class RegistrationPassTest extends TestCase
     {
         $registration = $this->issued();
         $path = $registration->passPath();
-        $this->signIn();
+        $this->signInAsAdmin();
         $data = array_merge($registration->only(['full_name', 'email', 'phone', 'organisation', 'city', 'state', 'message']), [
             'profession' => $registration->profession->value, 'status' => $registration->status->value, 'admin_notes' => null,
         ], [$field => $value]);
@@ -132,7 +131,7 @@ class RegistrationPassTest extends TestCase
     {
         $registration = $this->issued();
         $path = $registration->passPath();
-        $this->signIn();
+        $this->signInAsAdmin();
         $this->delete(route('admin.registrations.destroy', $registration), ['confirm_delete' => '1'])->assertRedirectToRoute('admin.dashboard');
         Storage::disk('passes')->assertMissing($path);
         $this->assertModelMissing($registration);
@@ -140,7 +139,7 @@ class RegistrationPassTest extends TestCase
 
     public function test_admin_can_manage_passes_for_legacy_pending_and_refunded_registrations(): void
     {
-        $this->signIn();
+        $this->signInAsAdmin();
 
         foreach (['pending', 'refunded'] as $status) {
             $registration = Registration::factory()->create(['payment_status' => $status]);
@@ -152,7 +151,7 @@ class RegistrationPassTest extends TestCase
     public function test_smtp_failure_keeps_pdf_private_and_allows_a_retry_with_the_same_pass_id(): void
     {
         $registration = Registration::factory()->create();
-        $this->signIn();
+        $this->signInAsAdmin();
         $this->mock(DelegatePassPdf::class)->shouldReceive('render')->twice()->andReturn('%PDF-1.4 test');
         Exceptions::fake();
         $mailFake = Mail::getFacadeRoot();
@@ -173,7 +172,7 @@ class RegistrationPassTest extends TestCase
     public function test_registration_without_a_generated_pass_has_no_download(): void
     {
         $registration = Registration::factory()->create();
-        $this->signIn();
+        $this->signInAsAdmin();
         $this->get(route('admin.registrations.pass.download', $registration))->assertNotFound();
         $this->assertNull($registration->fresh()->pass_id);
     }
@@ -181,7 +180,7 @@ class RegistrationPassTest extends TestCase
     public function test_admin_can_prepare_a_pass_preview_before_emailing_the_same_credential(): void
     {
         $registration = Registration::factory()->create();
-        $this->signIn();
+        $this->signInAsAdmin();
 
         $this->post(route('admin.registrations.pass.prepare-preview', $registration))
             ->assertRedirectToRoute('admin.registrations.pass', $registration)->assertSessionHasNoErrors();
@@ -206,7 +205,7 @@ class RegistrationPassTest extends TestCase
     public function test_inline_preview_for_an_unprepared_registration_does_not_create_a_pass(): void
     {
         $registration = Registration::factory()->create();
-        $this->signIn();
+        $this->signInAsAdmin();
 
         $this->get(route('admin.registrations.pass.preview', $registration))->assertNotFound();
 
@@ -220,7 +219,7 @@ class RegistrationPassTest extends TestCase
     public function test_print_download_issues_qr_passes_without_emailing_delegates(int $count): void
     {
         $delegates = Registration::factory()->count($count)->create();
-        $this->signIn();
+        $this->signInAsAdmin();
 
         $response = $this->post(route('admin.registrations.passes.print'), ['registration_ids' => $delegates->modelKeys()]);
 
@@ -242,7 +241,7 @@ class RegistrationPassTest extends TestCase
         $registration = $this->issued();
         $registration->pass_qr_version = PassQrCode::VERSION;
         $registration->forceFill(['pass_sent_at' => now(), 'pass_sent_to' => $registration->email])->save();
-        $this->signIn();
+        $this->signInAsAdmin();
 
         $this->post(route('admin.registrations.passes.print'), ['registration_ids' => [$registration->id]])->assertOk();
 
@@ -260,7 +259,7 @@ class RegistrationPassTest extends TestCase
     {
         $delegates = Registration::factory()->count(3)->create();
         $registrationIds = array_map(fn (int $index) => $delegates->get($index)?->id ?? 999999, $indexes);
-        $this->signIn();
+        $this->signInAsAdmin();
 
         $this->from(route('admin.dashboard'))->post(route('admin.registrations.passes.print'), ['registration_ids' => $registrationIds])
             ->assertRedirectToRoute('admin.dashboard')->assertSessionHasErrors($field);
@@ -274,7 +273,7 @@ class RegistrationPassTest extends TestCase
     {
         $active = Registration::factory()->create();
         $cancelled = Registration::factory()->create(['status' => 'cancelled']);
-        $this->signIn();
+        $this->signInAsAdmin();
 
         $this->from(route('admin.dashboard'))->post(route('admin.registrations.passes.print'), ['registration_ids' => [$active->id, $cancelled->id]])
             ->assertRedirectToRoute('admin.dashboard')->assertSessionHasErrors('registration');
@@ -293,11 +292,5 @@ class RegistrationPassTest extends TestCase
         Storage::disk('passes')->put($registration->passPath(), '%PDF-1.4 test');
 
         return $registration;
-    }
-
-    private function signIn(): void
-    {
-        $provider = app(EnvironmentAdminProvider::class);
-        $this->actingAs($provider->retrieveById($provider->identifier()), 'admin')->withSession(['admin_last_activity' => now()->timestamp]);
     }
 }

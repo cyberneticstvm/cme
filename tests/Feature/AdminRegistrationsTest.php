@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Auth\EnvironmentAdminProvider;
 use App\Mail\RegistrationAcknowledgement;
 use App\Models\Registration;
 use App\Models\User;
@@ -14,12 +13,6 @@ use Tests\TestCase;
 class AdminRegistrationsTest extends TestCase
 {
     use LazilyRefreshDatabase;
-
-    protected function setUp(): void
-    {
-        parent::setUp();
-        config(['admin.username' => 'event-admin', 'admin.password' => 'Simple-Test#42']);
-    }
 
     #[TestWith(['GET', '/admin'])]
     #[TestWith(['GET', '/admin/registrations/export'])]
@@ -42,7 +35,7 @@ class AdminRegistrationsTest extends TestCase
         $doctor = Registration::factory()->create(['full_name' => 'Dr Arun Nair', 'profession' => 'doctor']);
         $optometrist = Registration::factory()->create(['full_name' => 'Meera Menon', 'profession' => 'optometrist']);
         Registration::factory()->create(['full_name' => 'Biju Thomas', 'profession' => 'optician']);
-        $this->signIn();
+        $this->signInAsAdmin();
 
         $response = $this->get(route('admin.dashboard', ['q' => 'MEERA', 'profession' => 'optometrist']));
 
@@ -56,18 +49,20 @@ class AdminRegistrationsTest extends TestCase
         Registration::factory()->create(['full_name' => 'Earlier Delegate', 'status' => 'reviewed', 'created_at' => '2026-11-12 18:29:59']);
         Registration::factory()->create(['full_name' => 'Other Status', 'status' => 'confirmed', 'created_at' => '2026-11-13 15:00:00']);
         Registration::factory()->create(['full_name' => 'Following Day IST', 'status' => 'reviewed', 'created_at' => '2026-11-13 18:30:00']);
-        $this->signIn();
+        $this->signInAsAdmin();
 
         $this->get(route('admin.dashboard', ['status' => 'reviewed', 'from' => '2026-11-13', 'to' => '2026-11-13']))
             ->assertOk()->assertSeeText('Included Delegate')->assertDontSeeText('Earlier Delegate')->assertDontSeeText('Other Status')->assertDontSeeText('Following Day IST');
-        $this->get(route('admin.dashboard', ['to' => '2026-11-13']))->assertOk()->assertViewHas('registrations', fn ($rows) => $rows->total() === 3);
+        $this->get(route('admin.dashboard', ['to' => '2026-11-13']))->assertOk()
+            ->assertSeeText(['First date to include', 'Last date to include'])
+            ->assertViewHas('registrations', fn ($rows) => $rows->total() === 3);
     }
 
     public function test_search_treats_wildcards_as_literal_text(): void
     {
         Registration::factory()->create(['full_name' => '100% Vision']);
         Registration::factory()->create(['full_name' => 'Other Delegate']);
-        $this->signIn();
+        $this->signInAsAdmin();
 
         $this->get(route('admin.dashboard', ['q' => '%']))->assertOk()->assertSeeText('100% Vision')->assertDontSeeText('Other Delegate');
     }
@@ -80,7 +75,7 @@ class AdminRegistrationsTest extends TestCase
         Registration::factory()->create(['attendance_intention' => 'not_attending']);
         Registration::factory()->create(['attendance_intention' => 'undecided']);
         Registration::factory()->create();
-        $this->signIn();
+        $this->signInAsAdmin();
 
         $response = $this->get(route('admin.dashboard', [
             'attendance_intention' => 'attending', 'attendance' => 'not_checked_in', 'status' => 'new',
@@ -98,7 +93,7 @@ class AdminRegistrationsTest extends TestCase
     #[TestWith(['from', 'not-a-date'])]
     public function test_invalid_filters_redirect_to_the_dashboard_with_errors(string $field, string $value): void
     {
-        $this->signIn();
+        $this->signInAsAdmin();
 
         $this->get(route('admin.dashboard', [$field => $value]))->assertRedirectToRoute('admin.dashboard')->assertSessionHasErrors($field);
     }
@@ -106,7 +101,7 @@ class AdminRegistrationsTest extends TestCase
     public function test_admin_can_update_details_status_and_notes_without_sending_emails(): void
     {
         $registration = Registration::factory()->create(['email' => 'existing@example.test', 'attendance_intention' => 'undecided']);
-        $this->signIn();
+        $this->signInAsAdmin();
         Mail::fake();
         $payload = $this->payload($registration, ['email' => ' UPDATED@EXAMPLE.TEST ', 'phone' => '+91 (98765) 43210', 'status' => 'confirmed', 'admin_notes' => 'Confirmed by organising team.', 'reference' => 'visitor-controlled']);
 
@@ -115,6 +110,24 @@ class AdminRegistrationsTest extends TestCase
         $this->assertDatabaseHas('registrations', ['id' => $registration->id, 'email' => 'updated@example.test', 'phone' => '+919876543210', 'status' => 'confirmed', 'admin_notes' => 'Confirmed by organising team.', 'reference' => $registration->reference, 'attendance_intention' => 'undecided']);
         $this->assertNull($registration->fresh()->acknowledgement_sent_at);
         Mail::assertNothingSent();
+    }
+
+    public function test_registration_edit_fields_have_placeholders_and_select_prompts(): void
+    {
+        $registration = Registration::factory()->create();
+        $this->signInAsAdmin();
+
+        $this->get(route('admin.registrations.show', $registration))->assertOk()
+            ->assertSee([
+                'placeholder="Enter the delegate’s full name"',
+                'placeholder="name@example.com"',
+                'placeholder="+91 98765 43210"',
+                'placeholder="Enter a hospital, practice or organisation"',
+                'placeholder="Enter a city or town"',
+                'placeholder="Enter a state or region"',
+                'placeholder="Questions, accessibility needs or a note from the delegate"',
+            ], false)
+            ->assertSeeText(['Select a profession', 'Select a registration status', 'Select an attendance intention']);
     }
 
     #[TestWith(['attending'])]
@@ -130,7 +143,7 @@ class AdminRegistrationsTest extends TestCase
             'pass_id' => '11398496-bf8e-4874-baf6-86d0c94fe3ba',
             'certificate_id' => '21f19b50-1dd4-472f-86f8-9970f0740bdc',
         ]);
-        $this->signIn();
+        $this->signInAsAdmin();
         Mail::fake();
 
         $response = $this->put(route('admin.registrations.update', $registration), $this->payload($registration, [
@@ -149,7 +162,7 @@ class AdminRegistrationsTest extends TestCase
     public function test_admin_cannot_save_an_unrecognised_attendance_intention(): void
     {
         $registration = Registration::factory()->create();
-        $this->signIn();
+        $this->signInAsAdmin();
         Mail::fake();
 
         $response = $this->put(route('admin.registrations.update', $registration), $this->payload($registration, [
@@ -165,7 +178,7 @@ class AdminRegistrationsTest extends TestCase
     {
         $registration = Registration::factory()->create(['email' => 'existing@example.test']);
         Registration::factory()->create(['email' => 'duplicate@example.test']);
-        $this->signIn();
+        $this->signInAsAdmin();
         Mail::fake();
 
         $this->put(route('admin.registrations.update', $registration), $this->payload($registration, ['email' => 'DUPLICATE@EXAMPLE.TEST', 'status' => 'invalid']))->assertSessionHasErrors(['email', 'status']);
@@ -177,7 +190,7 @@ class AdminRegistrationsTest extends TestCase
     public function test_internal_notes_and_delegate_fields_are_escaped_in_admin_views(): void
     {
         $registration = Registration::factory()->create(['full_name' => '<script>delegate</script>', 'organisation' => '<svg onload=alert(1)>', 'message' => '</textarea><script>message</script>', 'admin_notes' => '</textarea><script>notes</script>']);
-        $this->signIn();
+        $this->signInAsAdmin();
 
         $this->get(route('admin.dashboard'))->assertOk()->assertSee($registration->full_name)->assertDontSee($registration->full_name, false);
         $this->get(route('admin.registrations.show', $registration))->assertOk()->assertSee($registration->message)->assertSee($registration->admin_notes)
@@ -187,7 +200,7 @@ class AdminRegistrationsTest extends TestCase
     public function test_admin_can_send_only_pending_registration_emails(): void
     {
         $registration = Registration::factory()->create(['notification_sent_at' => now()]);
-        $this->signIn();
+        $this->signInAsAdmin();
         config(['mail.default' => 'smtp']);
         Mail::fake();
 
@@ -202,7 +215,7 @@ class AdminRegistrationsTest extends TestCase
     public function test_dashboard_paginates_without_loading_all_records(): void
     {
         Registration::factory()->count(16)->create();
-        $this->signIn();
+        $this->signInAsAdmin();
 
         $this->get(route('admin.dashboard'))->assertOk()->assertViewHas('registrations', fn ($rows) => $rows->total() === 16 && $rows->count() === 15 && $rows->hasMorePages());
     }
@@ -211,7 +224,7 @@ class AdminRegistrationsTest extends TestCase
     {
         $registration = Registration::factory()->create(['full_name' => 'Arun Menon', 'profession' => 'optometrist']);
         $other = Registration::factory()->create();
-        $this->signIn();
+        $this->signInAsAdmin();
         Mail::fake();
 
         $this->delete(route('admin.registrations.destroy', ['registration' => $registration, 'profession' => 'optometrist', 'q' => 'Arun']), ['confirm_delete' => '1'])
@@ -229,7 +242,7 @@ class AdminRegistrationsTest extends TestCase
     public function test_deletion_requires_explicit_confirmation(array $payload): void
     {
         $registration = Registration::factory()->create();
-        $this->signIn();
+        $this->signInAsAdmin();
         Mail::fake();
 
         $this->delete(route('admin.registrations.destroy', $registration), $payload)
@@ -251,7 +264,7 @@ class AdminRegistrationsTest extends TestCase
 
     public function test_deleting_an_already_missing_registration_returns_not_found(): void
     {
-        $this->signIn();
+        $this->signInAsAdmin();
 
         $this->delete(route('admin.registrations.destroy', 999999), ['confirm_delete' => '1'])->assertNotFound();
     }
@@ -259,7 +272,7 @@ class AdminRegistrationsTest extends TestCase
     public function test_delete_buttons_identify_the_delegate_and_render_a_shared_confirmation_dialog(): void
     {
         $registration = Registration::factory()->create(['full_name' => '<script>delegate</script>']);
-        $this->signIn();
+        $this->signInAsAdmin();
 
         $this->get(route('admin.dashboard'))->assertOk()
             ->assertSee('data-delete-registration', false)
@@ -279,12 +292,6 @@ class AdminRegistrationsTest extends TestCase
             ->assertRedirectToRoute('registrations.thanks');
 
         $this->assertDatabaseHas('registrations', ['email' => 'newdelegate@example.test', 'status' => 'new', 'admin_notes' => null, 'attendance_intention' => 'awaiting_response']);
-    }
-
-    private function signIn(): void
-    {
-        $provider = app(EnvironmentAdminProvider::class);
-        $this->actingAs($provider->retrieveById($provider->identifier()), 'admin')->withSession(['admin_last_activity' => now()->timestamp]);
     }
 
     /** @param array<string, mixed> $overrides

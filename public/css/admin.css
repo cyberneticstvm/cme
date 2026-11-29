@@ -132,3 +132,8 @@
 @media (max-width: 640px) {
     .admin-attendance-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0 17px 20px; }
 }
+
+.admin-password-form { display: grid; gap: 18px; max-width: 480px; }
+.admin-password-form .admin-save-row { margin-top: 4px; }
+.admin-filter-date small { display: block; margin: -3px 0 5px; color: #5c7f9a; font-size: 10px; }
+.admin-attendance-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }

@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Auth\EnvironmentAdminProvider;
 use App\Mail\DelegatePass;
 use App\Models\Registration;
 use App\Models\User;
@@ -23,12 +22,13 @@ class RegistrationCheckInTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['admin.username' => 'event-admin', 'admin.password' => 'Test-Only#2026', 'mail.default' => 'smtp']);
+        config(['mail.default' => 'smtp']);
     }
 
     #[TestWith(['GET', '/admin/check-in'])]
     #[TestWith(['POST', '/admin/check-in/verify'])]
     #[TestWith(['POST', '/admin/check-in'])]
+    #[TestWith(['PATCH', '/admin/registrations/1/check-in'])]
     public function test_check_in_endpoints_require_an_admin_session(string $method, string $path): void
     {
         $this->call($method, $path)->assertRedirectToRoute('admin.login');
@@ -39,6 +39,113 @@ class RegistrationCheckInTest extends TestCase
         $registration = $this->issued();
         $this->actingAs(User::factory()->create());
         $this->postJson(route('admin.check-in.store'), ['code' => $this->code($registration)])->assertRedirectToRoute('admin.login');
+        $this->patch(route('admin.registrations.check-in.update', $registration), ['checked_in' => '1'])->assertRedirectToRoute('admin.login');
+        $this->assertNull($registration->fresh()->checked_in_at);
+    }
+
+    public function test_admin_can_check_in_a_delegate_manually_without_a_pass(): void
+    {
+        $this->travelTo('2026-12-06 18:29:59 UTC');
+        $registration = Registration::factory()->create();
+        $this->signInAsAdmin();
+
+        $this->get(route('admin.registrations.show', $registration))->assertOk()->assertSeeText('Mark checked in');
+        $this->patch(route('admin.registrations.check-in.update', $registration), [
+            'checked_in' => '1', 'checked_in_by' => 'visitor-supplied', 'checked_in_at' => '2020-01-01',
+        ])->assertRedirectToRoute('admin.registrations.show', $registration)->assertSessionHas('status', 'Delegate marked as checked in.');
+
+        $registration->refresh();
+        $this->assertTrue($registration->checked_in_at->equalTo(now()));
+        $this->assertSame('event-admin', $registration->checked_in_by);
+        $this->assertNull($registration->checked_in_pass_id);
+        $this->assertNull($registration->pass_id);
+        $this->get(route('admin.registrations.certificate', $registration))->assertOk()->assertSeeText('Certificate available');
+    }
+
+    public function test_manual_check_in_is_blocked_at_midnight_after_the_programme_in_ist(): void
+    {
+        $this->travelTo('2026-12-06 18:30:00 UTC');
+        $registration = Registration::factory()->create();
+        $this->signInAsAdmin();
+        $delegatePage = route('admin.registrations.show', $registration);
+
+        $this->get($delegatePage)->assertOk()
+            ->assertSeeText('Manual check-in is closed after the programme date.')
+            ->assertDontSeeText('Mark checked in');
+        $this->from($delegatePage)->patch(route('admin.registrations.check-in.update', $registration), ['checked_in' => '1'])
+            ->assertRedirectToRoute('admin.registrations.show', $registration)
+            ->assertSessionHasErrors(['checked_in' => 'Manual check-in is closed after the programme date.']);
+
+        $this->assertNull($registration->fresh()->checked_in_at);
+    }
+
+    public function test_manually_reaffirming_check_in_preserves_the_original_record(): void
+    {
+        $this->travelTo('2026-12-06 04:00:00 UTC');
+        $passId = (string) Str::uuid();
+        $registration = $this->issued([
+            'pass_id' => $passId, 'checked_in_at' => '2026-12-06 03:30:00',
+            'checked_in_by' => 'door-admin', 'checked_in_pass_id' => $passId,
+        ]);
+        $this->signInAsAdmin();
+
+        $this->patch(route('admin.registrations.check-in.update', $registration), ['checked_in' => '1'])->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('registrations', [
+            'id' => $registration->id, 'checked_in_at' => '2026-12-06 03:30:00',
+            'checked_in_by' => 'door-admin', 'checked_in_pass_id' => $passId,
+        ]);
+    }
+
+    public function test_admin_can_clear_check_in_after_the_programme_and_revoke_the_certificate(): void
+    {
+        $this->travelTo('2026-12-07 04:00:00 UTC');
+        Storage::fake('certificates');
+        $passId = (string) Str::uuid();
+        $registration = $this->issued([
+            'pass_id' => $passId, 'checked_in_at' => '2026-12-06 03:30:00', 'checked_in_by' => 'door-admin', 'checked_in_pass_id' => $passId,
+        ]);
+        $registration->forceFill([
+            'certificate_id' => (string) Str::uuid(), 'certificate_number' => 'VX26-PC-'.$registration->reference,
+            'certificate_issued_at' => now(), 'certificate_issued_by' => 'event-admin',
+        ])->save();
+        $path = $registration->certificatePath();
+        Storage::disk('certificates')->put($path, '%PDF-1.4 certificate');
+        $verificationLink = route('certificates.verify', $registration->certificate_id);
+        $this->signInAsAdmin();
+
+        $this->get(route('admin.registrations.show', $registration))->assertOk()->assertSeeText(['Clear check-in', 'Clearing check-in revokes the issued certificate.']);
+        $this->patch(route('admin.registrations.check-in.update', $registration), ['checked_in' => '0'])
+            ->assertRedirectToRoute('admin.registrations.show', $registration)->assertSessionHas('status', 'Delegate check-in cleared.');
+
+        $this->assertDatabaseHas('registrations', [
+            'id' => $registration->id, 'checked_in_at' => null, 'checked_in_by' => null, 'checked_in_pass_id' => null,
+            'certificate_id' => null, 'certificate_number' => null, 'certificate_issued_at' => null,
+        ]);
+        Storage::disk('certificates')->assertMissing($path);
+        $this->get($verificationLink)->assertNotFound();
+        $this->get(route('admin.registrations.certificate.download', $registration))->assertForbidden();
+    }
+
+    public function test_admin_cannot_manually_check_in_a_cancelled_registration(): void
+    {
+        $registration = Registration::factory()->create(['status' => 'cancelled']);
+        $this->signInAsAdmin();
+
+        $this->patch(route('admin.registrations.check-in.update', $registration), ['checked_in' => '1'])
+            ->assertSessionHasErrors(['checked_in' => 'Cancelled registrations cannot be checked in.']);
+
+        $this->assertNull($registration->fresh()->checked_in_at);
+    }
+
+    public function test_manual_check_in_requires_a_valid_boolean_status(): void
+    {
+        $registration = Registration::factory()->create();
+        $this->signInAsAdmin();
+
+        $this->patch(route('admin.registrations.check-in.update', $registration), ['checked_in' => 'arrived'])
+            ->assertSessionHasErrors('checked_in');
+
         $this->assertNull($registration->fresh()->checked_in_at);
     }
 
@@ -46,7 +153,7 @@ class RegistrationCheckInTest extends TestCase
     {
         Mail::fake();
         $registration = $this->issued();
-        $this->signIn();
+        $this->signInAsAdmin();
         $this->postJson(route('admin.check-in.verify'), ['code' => $this->code($registration)])
             ->assertOk()->assertJsonPath('state', 'ready')->assertJsonPath('can_check_in', true)
             ->assertJsonPath('registration.reference', $registration->reference)->assertJsonPath('registration.full_name', $registration->full_name)
@@ -61,7 +168,7 @@ class RegistrationCheckInTest extends TestCase
     {
         $registration = $this->issued();
         $other = $this->issued();
-        $this->signIn();
+        $this->signInAsAdmin();
         $this->travelTo(now()->startOfSecond());
         $payload = ['code' => $this->code($registration), 'registration_id' => $other->id, 'checked_in_at' => '2020-01-01', 'checked_in_by' => 'attacker'];
         $this->postJson(route('admin.check-in.store'), $payload)->assertOk()->assertJsonPath('state', 'checked_in')->assertJsonPath('can_check_in', false)->assertJsonPath('checked_in_total', 1);
@@ -83,7 +190,7 @@ class RegistrationCheckInTest extends TestCase
     public function test_cancelled_registrations_and_invalid_passes_cannot_check_in(string $status, int $version, bool $issued, string $state): void
     {
         $registration = $this->issued(['status' => $status, 'pass_qr_version' => $version, 'pass_issued_at' => $issued ? now() : null]);
-        $this->signIn();
+        $this->signInAsAdmin();
         $payload = ['code' => $this->code($registration)];
         $this->postJson(route('admin.check-in.verify'), $payload)->assertOk()->assertJsonPath('state', $state)->assertJsonPath('can_check_in', false);
         $this->postJson(route('admin.check-in.store'), $payload)->assertConflict()->assertJsonPath('state', $state);
@@ -97,7 +204,7 @@ class RegistrationCheckInTest extends TestCase
     public function test_unknown_or_malformed_codes_do_not_reveal_a_registration(string $code): void
     {
         $this->issued();
-        $this->signIn();
+        $this->signInAsAdmin();
         $this->postJson(route('admin.check-in.verify'), ['code' => $code])->assertOk()->assertJsonPath('state', 'invalid')->assertJsonPath('registration', null);
         $this->postJson(route('admin.check-in.store'), ['code' => $code])->assertConflict()->assertJsonPath('registration', null);
         $this->assertSame(0, Registration::whereNotNull('checked_in_at')->count());
@@ -106,7 +213,7 @@ class RegistrationCheckInTest extends TestCase
     public function test_invalid_request_shapes_do_not_mark_attendance(): void
     {
         $registration = $this->issued();
-        $this->signIn();
+        $this->signInAsAdmin();
         foreach ([null, ['array'], str_repeat('x', 101)] as $code) {
             $this->postJson(route('admin.check-in.store'), ['code' => $code])->assertUnprocessable()->assertJsonValidationErrors('code');
         }
@@ -118,7 +225,7 @@ class RegistrationCheckInTest extends TestCase
         Storage::fake('passes');
         $registration = $this->issued();
         $code = $this->code($registration);
-        $this->signIn();
+        $this->signInAsAdmin();
         $this->postJson(route('admin.check-in.verify'), ['code' => $code])->assertJsonPath('state', 'ready');
         Registration::whereKey($registration->id)->update(['status' => 'cancelled']);
         $this->postJson(route('admin.check-in.store'), ['code' => $code])->assertConflict()->assertJsonPath('state', 'cancelled');
@@ -132,7 +239,7 @@ class RegistrationCheckInTest extends TestCase
         $registration = $this->issued();
         $oldCode = $this->code($registration);
         $oldId = $registration->pass_id;
-        $this->signIn();
+        $this->signInAsAdmin();
         $this->postJson(route('admin.check-in.store'), ['code' => $oldCode])->assertOk();
         $checkInTime = $registration->fresh()->checked_in_at;
         $this->mock(DelegatePassPdf::class)->shouldReceive('render')->once()->andReturn('%PDF-1.4 test');
@@ -155,7 +262,7 @@ class RegistrationCheckInTest extends TestCase
         $oldCode = $this->code($registration);
         Storage::disk('passes')->put($oldPath, '%PDF-1.4 legacy');
         $this->mock(DelegatePassPdf::class)->shouldReceive('render')->once()->andReturn('%PDF-1.4 updated');
-        $this->signIn();
+        $this->signInAsAdmin();
         $this->post(route('admin.registrations.pass.send', $registration))->assertSessionHasNoErrors();
         $registration->refresh();
         $this->assertSame(1, $registration->pass_qr_version);
@@ -183,7 +290,7 @@ class RegistrationCheckInTest extends TestCase
     {
         $registration = $this->issued(['full_name' => 'Checked Delegate', 'checked_in_at' => '2026-12-06 03:30:00', 'checked_in_by' => 'door-admin']);
         $this->issued(['full_name' => 'Not Arrived Delegate']);
-        $this->signIn();
+        $this->signInAsAdmin();
         $this->get(route('admin.dashboard', ['attendance' => 'checked_in']))->assertOk()->assertSee('Checked Delegate')->assertDontSee('Not Arrived Delegate');
         $this->get(route('admin.dashboard', ['attendance' => 'not_checked_in']))->assertOk()->assertSee('Not Arrived Delegate')->assertDontSee('Checked Delegate');
         $this->get(route('admin.check-in.index'))->assertOk()->assertSee('Checked Delegate')->assertSee('data-checked-in-total', false);
@@ -209,7 +316,7 @@ class RegistrationCheckInTest extends TestCase
     public function test_untrusted_recent_delegate_names_are_escaped(): void
     {
         $this->issued(['full_name' => '<script>delegate</script>', 'checked_in_at' => now()]);
-        $this->signIn();
+        $this->signInAsAdmin();
         $this->get(route('admin.check-in.index'))->assertOk()->assertSee('&lt;script&gt;delegate&lt;/script&gt;', false)->assertDontSee('<script>delegate</script>', false);
     }
 
@@ -224,11 +331,5 @@ class RegistrationCheckInTest extends TestCase
     private function code(Registration $registration): string
     {
         return 'VISIONX2026:1:'.$registration->pass_id;
-    }
-
-    private function signIn(): void
-    {
-        $provider = app(EnvironmentAdminProvider::class);
-        $this->actingAs($provider->retrieveById($provider->identifier()), 'admin')->withSession(['admin_last_activity' => now()->timestamp]);
     }
 }

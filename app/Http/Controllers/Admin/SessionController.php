@@ -2,12 +2,12 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Auth\EnvironmentAdminProvider;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\LoginRequest;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -19,7 +19,7 @@ class SessionController extends Controller
             return to_route('admin.dashboard');
         }
 
-        return view('admin.login', ['configured' => app(EnvironmentAdminProvider::class)->configured()]);
+        return view('admin.login', ['configured' => DB::table('admins')->exists()]);
     }
 
     public function store(LoginRequest $request): RedirectResponse

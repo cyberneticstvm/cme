@@ -71,7 +71,6 @@ class DelegatePassPdf
             'width' => self::BADGE_WIDTH,
             'height' => self::BADGE_HEIGHT,
             'artworkWidth' => self::ARTWORK_WIDTH,
-            'columnShift' => $print ? (self::BADGE_WIDTH - self::ARTWORK_WIDTH) / 6 : 0,
             'fieldWidth' => self::FIELD_WIDTH,
             'print' => $print,
         ])->render(), 'UTF-8');
