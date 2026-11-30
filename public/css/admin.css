@@ -137,3 +137,7 @@
 .admin-password-form .admin-save-row { margin-top: 4px; }
 .admin-filter-date small { display: block; margin: -3px 0 5px; color: #5c7f9a; font-size: 10px; }
 .admin-attendance-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.admin-registration-consent { display: flex; align-items: flex-start; gap: 10px; color: #173c59; font-size: 13px; line-height: 1.5; }
+@media (min-width: 641px) {
+    .admin-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

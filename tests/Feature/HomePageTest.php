@@ -55,6 +55,7 @@ class HomePageTest extends TestCase
 
         $response->assertOk()
             ->assertSeeText('Registration closed')
+            ->assertSee('href="'.route('registrations.create').'"', false)
             ->assertSeeText('Recover registration ID')
             ->assertDontSee('id="registration-deadline"', false)
             ->assertDontSeeText('Registration is free.');

@@ -82,21 +82,23 @@ class RegistrationPassService
             return;
         }
 
-        $documents = array_map(fn (Registration $registration) => $this->pdf->render($registration), $registrations);
         $disk = Storage::disk('passes');
         $newPaths = [];
         $replacedPaths = [];
 
         try {
-            DB::transaction(function () use ($registrations, $documents, $disk, &$newPaths, &$replacedPaths): void {
-                foreach ($registrations as $index => $registration) {
-                    $path = $registration->passPath();
-                    if (! $disk->exists($path)) {
-                        $newPaths[] = $path;
-                    }
-                    if (! $disk->put($path, $documents[$index])) {
-                        throw new RuntimeException('Unable to store the delegate pass.');
-                    }
+            foreach ($registrations as $registration) {
+                $path = $registration->passPath();
+                if (! $disk->exists($path)) {
+                    $newPaths[] = $path;
+                }
+                if (! $disk->put($path, $this->pdf->render($registration))) {
+                    throw new RuntimeException('Unable to store the delegate pass.');
+                }
+            }
+
+            DB::transaction(function () use ($registrations, &$replacedPaths): void {
+                foreach ($registrations as $registration) {
                     if ($registration->isDirty('pass_id')) {
                         $previousId = $registration->getRawOriginal('pass_id');
                         if ($previousId) {

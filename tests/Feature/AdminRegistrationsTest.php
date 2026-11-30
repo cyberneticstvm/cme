@@ -16,6 +16,8 @@ class AdminRegistrationsTest extends TestCase
 
     #[TestWith(['GET', '/admin'])]
     #[TestWith(['GET', '/admin/registrations/export'])]
+    #[TestWith(['GET', '/admin/registrations/create'])]
+    #[TestWith(['POST', '/admin/registrations'])]
     #[TestWith(['GET', '/admin/registrations/1'])]
     #[TestWith(['PUT', '/admin/registrations/1'])]
     #[TestWith(['DELETE', '/admin/registrations/1'])]
@@ -41,6 +43,63 @@ class AdminRegistrationsTest extends TestCase
 
         $response->assertOk()->assertSeeText('Meera Menon')->assertDontSeeText('Dr Arun Nair')->assertDontSeeText('Biju Thomas')
             ->assertViewHas('total', 3)->assertViewHas('registrations', fn ($rows) => $rows->total() === 1 && $rows->first()->is($optometrist));
+    }
+
+    public function test_admin_can_open_the_registration_form_after_the_public_deadline(): void
+    {
+        $this->travelTo('2026-12-01 09:00:00 Asia/Kolkata');
+        $this->signInAsAdmin();
+
+        $this->get(route('admin.dashboard'))->assertOk()
+            ->assertSee('href="'.route('admin.registrations.create').'"', false)
+            ->assertSeeText('Add registration');
+
+        $this->get(route('admin.registrations.create'))->assertOk()
+            ->assertSee('action="'.route('admin.registrations.store').'"', false)
+            ->assertSeeText(['Doctor', 'Optometrist', 'Optician', 'Speaker', 'Staff', 'Save registration']);
+    }
+
+    #[TestWith(['speaker', 'Speaker'])]
+    #[TestWith(['staff', 'Staff'])]
+    public function test_admin_can_register_and_find_attendees_by_designation_after_closure(string $designation, string $label): void
+    {
+        $this->travelTo('2026-12-01 09:00:00 Asia/Kolkata');
+        $this->signInAsAdmin();
+        Mail::fake();
+        $payload = Registration::factory()->raw([
+            'profession' => $designation, 'email' => ' AFTER-CLOSURE@EXAMPLE.TEST ', 'phone' => '+91 (98765) 43210',
+            'consent' => '1', 'reference' => 'client-provided', 'status' => 'confirmed',
+        ]);
+
+        $response = $this->post(route('admin.registrations.store'), $payload);
+
+        $response->assertSessionHasNoErrors();
+        $registration = Registration::sole();
+        $response->assertRedirectToRoute('admin.registrations.show', $registration);
+        $this->assertDatabaseHas('registrations', [
+            'email' => 'after-closure@example.test', 'phone' => '+919876543210',
+            'profession' => $designation, 'reference' => '10000', 'status' => 'new',
+        ]);
+        $this->assertTrue($registration->consented_at->equalTo(now()));
+        Mail::assertNothingSent();
+        $this->get(route('admin.dashboard', ['profession' => $designation]))->assertOk()
+            ->assertSeeText([$registration->full_name, $label])
+            ->assertViewHas('registrations', fn ($rows) => $rows->total() === 1 && $rows->first()->is($registration));
+    }
+
+    public function test_admin_registration_validates_unique_email_and_attendee_consent(): void
+    {
+        Registration::factory()->create(['email' => 'existing@example.test']);
+        $this->signInAsAdmin();
+        Mail::fake();
+
+        $response = $this->post(route('admin.registrations.store'), Registration::factory()->raw([
+            'email' => ' EXISTING@EXAMPLE.TEST ', 'profession' => 'staff',
+        ]));
+
+        $response->assertRedirectToRoute('admin.registrations.create')->assertSessionHasErrors(['email', 'consent']);
+        $this->assertDatabaseCount('registrations', 1);
+        Mail::assertNothingSent();
     }
 
     public function test_status_and_inclusive_date_filters_work_together(): void
@@ -214,10 +273,13 @@ class AdminRegistrationsTest extends TestCase
 
     public function test_dashboard_paginates_without_loading_all_records(): void
     {
-        Registration::factory()->count(16)->create();
+        Registration::factory()->count(51)->create();
         $this->signInAsAdmin();
 
-        $this->get(route('admin.dashboard'))->assertOk()->assertViewHas('registrations', fn ($rows) => $rows->total() === 16 && $rows->count() === 15 && $rows->hasMorePages());
+        $this->get(route('admin.dashboard'))->assertOk()
+            ->assertViewHas('registrations', fn ($rows) => $rows->total() === 51 && $rows->count() === 50 && $rows->hasMorePages());
+        $this->get(route('admin.dashboard', ['page' => 2]))->assertOk()
+            ->assertViewHas('registrations', fn ($rows) => $rows->count() === 1 && $rows->currentPage() === 2);
     }
 
     public function test_admin_can_delete_only_the_confirmed_record_and_keep_active_filters(): void

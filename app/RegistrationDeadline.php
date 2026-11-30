@@ -6,7 +6,9 @@ use Carbon\CarbonImmutable;
 
 final class RegistrationDeadline
 {
-    public const string CLOSED_MESSAGE = 'Registration for VISION X 2026 is closed.';
+    public const string CLOSED_MESSAGE = 'Online registration is closed';
+
+    public const string SUPPORT_MESSAGE = 'For enquiries or support, please contact Team Devi';
 
     private const string TIMEZONE = 'Asia/Kolkata';
 

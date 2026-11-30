@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\Admin;
 
 use App\AttendanceIntention;
+use App\Exceptions\RegistrationCapacityReached;
 use App\Exports\RegistrationExcelExport;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\DestroyRegistrationRequest;
 use App\Http\Requests\Admin\RegistrationFilterRequest;
+use App\Http\Requests\Admin\StoreRegistrationRequest;
 use App\Http\Requests\Admin\UpdateRegistrationRequest;
 use App\ManualCheckInDeadline;
 use App\Models\Registration;
@@ -32,7 +34,7 @@ class RegistrationController extends Controller
             ->selectRaw('attendance_intention, count(*) as aggregate')->groupBy('attendance_intention')->pluck('aggregate', 'attendance_intention');
 
         return view('admin.registrations.index', [
-            'registrations' => Registration::query()->filtered($filters)->latest('created_at')->latest('id')->paginate(15)->withQueryString(),
+            'registrations' => Registration::query()->filtered($filters)->latest('created_at')->latest('id')->paginate(50)->withQueryString(),
             'filters' => $filters,
             'totals' => $totals,
             'total' => $totals->sum(),
@@ -42,6 +44,31 @@ class RegistrationController extends Controller
             'attendanceIntentions' => AttendanceIntention::cases(),
             'attendanceTotals' => $attendanceTotals,
         ]);
+    }
+
+    public function create(): View
+    {
+        return view('admin.registrations.create', ['professions' => Profession::cases()]);
+    }
+
+    public function store(StoreRegistrationRequest $request): RedirectResponse
+    {
+        $registration = new Registration($request->safe()->except(['consent']));
+        $registration->consented_at = now();
+
+        try {
+            $registration->save();
+        } catch (RegistrationCapacityReached) {
+            throw ValidationException::withMessages(['registration' => 'The registration ID limit has been reached.']);
+        } catch (UniqueConstraintViolationException $exception) {
+            if (! Registration::where('email', $registration->email)->exists()) {
+                throw $exception;
+            }
+
+            throw ValidationException::withMessages(['email' => $request->messages()['email.unique']]);
+        }
+
+        return to_route('admin.registrations.show', $registration)->with('status', 'Registration added successfully.');
     }
 
     public function show(Registration $registration): View

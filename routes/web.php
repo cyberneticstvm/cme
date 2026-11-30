@@ -18,7 +18,8 @@ Route::get('/certificates/verify/{certificate?}', CertificateVerificationControl
 Route::get('/register', [RegistrationController::class, 'create'])->name('registrations.create');
 Route::post('/register', [RegistrationController::class, 'store'])
     ->middleware([EnsureRegistrationIsOpen::class, 'throttle:5,1'])->name('registrations.store');
-Route::post('/register/check-email', [RegistrationRecoveryController::class, 'check'])->middleware('throttle:registration-email-check')->name('registrations.check-email');
+Route::post('/register/check-email', [RegistrationRecoveryController::class, 'check'])
+    ->middleware([EnsureRegistrationIsOpen::class, 'throttle:registration-email-check'])->name('registrations.check-email');
 Route::get('/registration-id', [RegistrationRecoveryController::class, 'create'])->name('registrations.recover');
 Route::post('/registration-id', [RegistrationRecoveryController::class, 'send'])->middleware('throttle:registration-recovery')->name('registrations.recover.send');
 Route::get('/register/thank-you', [RegistrationController::class, 'thanks'])->name('registrations.thanks');
@@ -35,6 +36,8 @@ Route::prefix('admin')->name('admin.')->middleware('admin.headers')->group(funct
         Route::post('/check-in/verify', [CheckInController::class, 'verify'])->middleware('throttle:admin-check-in')->name('check-in.verify');
         Route::post('/check-in', [CheckInController::class, 'store'])->middleware('throttle:admin-check-in')->name('check-in.store');
         Route::get('/', [App\Http\Controllers\Admin\RegistrationController::class, 'index'])->name('dashboard');
+        Route::get('/registrations/create', [App\Http\Controllers\Admin\RegistrationController::class, 'create'])->name('registrations.create');
+        Route::post('/registrations', [App\Http\Controllers\Admin\RegistrationController::class, 'store'])->name('registrations.store');
         Route::get('/registrations/export', [App\Http\Controllers\Admin\RegistrationController::class, 'export'])->middleware('throttle:admin-export')->name('registrations.export');
         Route::post('/registrations/passes/print', [RegistrationPassController::class, 'print'])->name('registrations.passes.print');
         Route::patch('/registrations/{registration}/check-in', [CheckInController::class, 'update'])->name('registrations.check-in.update');

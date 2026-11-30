@@ -66,7 +66,7 @@ class DelegatePassPdf
         }
 
         $pdf->loadHtml(view('passes.delegate', [
-            'artwork' => 'data:image/png;base64,'.base64_encode(file_get_contents(public_path('images/visionx-2026-delegate-pass-template.png'))),
+            'artwork' => public_path('images/visionx-2026-delegate-pass-template.png'),
             'badges' => $badges,
             'width' => self::BADGE_WIDTH,
             'height' => self::BADGE_HEIGHT,

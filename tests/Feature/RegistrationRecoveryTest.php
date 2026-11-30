@@ -24,6 +24,7 @@ class RegistrationRecoveryTest extends TestCase
 
     public function test_email_check_normalises_email_and_exposes_no_delegate_details(): void
     {
+        $this->travelTo('2026-11-30 18:29:59 UTC');
         $registration = Registration::factory()->create(['email' => 'registered@example.test']);
         $this->postJson(route('registrations.check-email'), ['email' => ' REGISTERED@EXAMPLE.TEST '])
             ->assertOk()->assertExactJson(['registered' => true])->assertHeader('Cache-Control', 'no-store, private')
@@ -35,6 +36,7 @@ class RegistrationRecoveryTest extends TestCase
 
     public function test_checks_validate_input_and_are_rate_limited(): void
     {
+        $this->travelTo('2026-11-30 18:29:59 UTC');
         $this->postJson(route('registrations.check-email'), ['email' => ['bad']])->assertUnprocessable()->assertJsonValidationErrors('email');
         for ($attempt = 0; $attempt < 29; $attempt++) {
             $this->postJson(route('registrations.check-email'), ['email' => 'new@example.test'])->assertOk();
@@ -44,6 +46,7 @@ class RegistrationRecoveryTest extends TestCase
 
     public function test_recovery_sends_the_existing_id_only_to_the_canonical_registered_address(): void
     {
+        $this->travelTo('2026-11-30 18:30:00 UTC');
         $registration = Registration::factory()->create(['email' => 'registered@example.test']);
         $this->post(route('registrations.recover.send'), ['email' => ' REGISTERED@EXAMPLE.TEST ', 'recipient' => 'attacker@example.test', 'reference' => '99999'])
             ->assertRedirectToRoute('registrations.recover')->assertSessionHas('recovery_status')->assertSessionMissing('reference');

@@ -2,9 +2,7 @@
 
 namespace App\Http\Requests\Admin;
 
-use App\Models\Registration;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 class PrintDelegatePassesRequest extends FormRequest
 {
@@ -13,12 +11,21 @@ class PrintDelegatePassesRequest extends FormRequest
         return auth('admin')->check();
     }
 
+    protected function prepareForValidation(): void
+    {
+        $selection = $this->input('registration_ids');
+
+        if (is_string($selection)) {
+            $this->merge(['registration_ids' => json_decode($selection)]);
+        }
+    }
+
     /** @return array<string, array<mixed>> */
     public function rules(): array
     {
         return [
-            'registration_ids' => ['required', 'array', 'list', 'min:1', 'max:2'],
-            'registration_ids.*' => ['bail', 'required', 'integer', 'min:1', 'distinct', Rule::exists(Registration::class, 'id')],
+            'registration_ids' => ['required', 'array', 'list', 'min:1'],
+            'registration_ids.*' => ['bail', 'required', 'integer', 'min:1', 'distinct'],
         ];
     }
 
@@ -26,10 +33,8 @@ class PrintDelegatePassesRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'registration_ids.required' => 'Select one or two delegates to generate a print sheet.',
-            'registration_ids.max' => 'Select at most two delegates per print sheet.',
+            'registration_ids.required' => 'Select at least one delegate to generate passes.',
             'registration_ids.*.distinct' => 'Select each delegate only once.',
-            'registration_ids.*.exists' => 'A selected registration could not be found. Clear the selection and try again.',
         ];
     }
 }

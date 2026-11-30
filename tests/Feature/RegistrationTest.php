@@ -27,7 +27,8 @@ class RegistrationTest extends TestCase
 
     public function test_page_is_public_and_homepage_registration_links_open_the_form(): void
     {
-        $this->get(route('registrations.create'))->assertOk()->assertSee('Your delegate details')->assertSee('name="_token"', false)->assertSeeText('Registration is free.');
+        $this->get(route('registrations.create'))->assertOk()->assertSee('Your delegate details')->assertSee('name="_token"', false)
+            ->assertSeeText('Registration is free.')->assertDontSee(['value="speaker"', 'value="staff"'], false);
         $this->get(route('home'))->assertOk()->assertSee('href="'.route('registrations.create').'"', false)->assertDontSee('Registration opening soon');
     }
 
@@ -73,6 +74,7 @@ class RegistrationTest extends TestCase
     public function test_a_form_submitted_at_midnight_in_india_redirects_to_the_closed_page(): void
     {
         Mail::fake();
+        $this->app->instance('env', 'local');
         $this->travelTo('2026-11-30 18:30:00 UTC');
 
         $response = $this->post(route('registrations.store'), $this->payload());
@@ -82,29 +84,65 @@ class RegistrationTest extends TestCase
         Mail::assertNothingSent();
     }
 
-    public function test_a_direct_json_submission_after_the_deadline_returns_410(): void
+    public function test_a_form_without_a_csrf_token_is_rejected_before_the_deadline(): void
     {
         Mail::fake();
-        $this->travelTo('2026-11-30 18:30:00 UTC');
+        $this->app->instance('env', 'local');
 
-        $response = $this->postJson(route('registrations.store'), $this->payload());
+        $response = $this->post(route('registrations.store'), $this->payload());
 
-        $response->assertGone()->assertExactJson(['message' => 'Registration for VISION X 2026 is closed.']);
+        $response->assertStatus(419);
         $this->assertDatabaseEmpty('registrations');
         Mail::assertNothingSent();
     }
 
-    public function test_registration_page_offers_id_recovery_after_the_deadline(): void
+    #[TestWith(['registrations.store'])]
+    #[TestWith(['registrations.check-email'])]
+    public function test_a_json_registration_request_after_the_deadline_returns_410_with_support_details(string $routeName): void
     {
+        Mail::fake();
+        config(['services.whatsapp.number' => '+91 (94970) 05735']);
+        $this->travelTo('2026-11-30 18:30:00 UTC');
+
+        $response = $this->postJson(route($routeName), $this->payload());
+
+        $response->assertGone()->assertExactJson([
+            'message' => 'Online registration is closed. For enquiries or support, please contact Team Devi at +919497005735 by phone or WhatsApp.',
+        ]);
+        $this->assertDatabaseEmpty('registrations');
+        Mail::assertNothingSent();
+    }
+
+    public function test_registration_page_offers_support_and_id_recovery_after_the_deadline(): void
+    {
+        config([
+            'services.whatsapp.number' => '+91 (94970) 05735',
+            'services.whatsapp.message' => 'VISION X enquiry',
+        ]);
         $this->travelTo('2026-11-30 18:30:00 UTC');
 
         $response = $this->get(route('registrations.create'));
 
         $response->assertOk()
-            ->assertSeeText('Registration is closed')
+            ->assertSeeText('Online registration is closed')
+            ->assertSeeText('For enquiries or support, please contact Team Devi at +919497005735 by phone or WhatsApp.')
+            ->assertSee('href="tel:+919497005735"', false)
+            ->assertSee('href="https://wa.me/919497005735?text=VISION%20X%20enquiry">WhatsApp</a>', false)
             ->assertSeeText('30 November 2026 at 11:59:59 PM IST')
             ->assertSee('href="'.route('registrations.recover').'"', false)
             ->assertDontSee('data-registration-form', false);
+    }
+
+    public function test_closed_page_omits_contact_links_without_a_configured_number(): void
+    {
+        config(['services.whatsapp.number' => '']);
+        $this->travelTo('2026-11-30 18:30:00 UTC');
+
+        $response = $this->get(route('registrations.create'));
+
+        $response->assertOk()
+            ->assertSeeText('For enquiries or support, please contact Team Devi.')
+            ->assertDontSee(['tel:', 'https://wa.me/'], false);
     }
 
     public function test_legacy_payment_link_redirects_to_registration_id_recovery(): void
@@ -124,6 +162,8 @@ class RegistrationTest extends TestCase
     }
 
     #[TestWith(['profession', 'nurse', 'Please choose Doctor, Optometrist or Optician.'])]
+    #[TestWith(['profession', 'speaker', 'Please choose Doctor, Optometrist or Optician.'])]
+    #[TestWith(['profession', 'staff', 'Please choose Doctor, Optometrist or Optician.'])]
     #[TestWith(['email', 'invalid-email', 'The email field must be a valid email address.'])]
     #[TestWith(['phone', '9497letters005735', 'Enter a valid mobile number with 10 to 15 digits, including the country code if applicable.'])]
     #[TestWith(['phone', '123', 'Enter a valid mobile number with 10 to 15 digits, including the country code if applicable.'])]

@@ -214,19 +214,21 @@ class RegistrationPassTest extends TestCase
         Mail::assertNothingSent();
     }
 
-    #[TestWith([1])]
-    #[TestWith([2])]
-    public function test_print_download_issues_qr_passes_without_emailing_delegates(int $count): void
+    #[TestWith([1, 1])]
+    #[TestWith([2, 1])]
+    #[TestWith([4, 2])]
+    #[TestWith([5, 3])]
+    public function test_print_download_issues_qr_passes_without_emailing_delegates(int $count, int $pages): void
     {
         $delegates = Registration::factory()->count($count)->create();
         $this->signInAsAdmin();
 
-        $response = $this->post(route('admin.registrations.passes.print'), ['registration_ids' => $delegates->modelKeys()]);
+        $response = $this->post(route('admin.registrations.passes.print'), ['registration_ids' => json_encode($delegates->modelKeys(), JSON_THROW_ON_ERROR)]);
 
         $response->assertOk()->assertDownload('VISION-X-2026-print-passes.pdf')->assertHeader('Content-Type', 'application/pdf');
         $this->assertStringStartsWith('%PDF-', $response->getContent());
         $this->assertMatchesRegularExpression('/\/MediaBox\s*\[\s*0(?:\.0+)?\s+0(?:\.0+)?\s+595\.28(?:0+)?\s+841\.89(?:0+)?\s*\]/', $response->getContent());
-        $this->assertMatchesRegularExpression('/\/Count\s+1\b/', $response->getContent());
+        $this->assertMatchesRegularExpression('/\/Count\s+'.$pages.'\b/', $response->getContent());
         foreach ($delegates as $registration) {
             $registration->refresh();
             $this->assertSame(PassQrCode::VERSION, $registration->pass_qr_version);
@@ -252,7 +254,6 @@ class RegistrationPassTest extends TestCase
     }
 
     #[TestWith([[], 'registration_ids'])]
-    #[TestWith([[0, 1, 2], 'registration_ids'])]
     #[TestWith([[0, 0], 'registration_ids.0'])]
     #[TestWith([[3], 'registration_ids.0'])]
     public function test_print_rejects_invalid_selections_without_creating_passes(array $indexes, string $field): void

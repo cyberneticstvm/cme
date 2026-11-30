@@ -8,9 +8,11 @@
 <section class="container enrolment-shell" aria-labelledby="form-heading">
     <x-enrolment-story />
     @if (! $registrationIsOpen)
+    @php($whatsAppNumber = \App\WhatsAppContact::number())
     <div class="enrolment-form-panel enrolment-recovery-panel">
         <div class="enrolment-recovery-icon"><x-icon name="calendar" /></div>
-        <h2 id="form-heading">Registration is closed</h2>
+        <h2 id="form-heading">{{ \App\RegistrationDeadline::CLOSED_MESSAGE }}</h2>
+        <p class="enrolment-recovery-intro">{{ \App\RegistrationDeadline::SUPPORT_MESSAGE }}@if ($whatsAppNumber !== null) at <a href="tel:+{{ $whatsAppNumber }}">+{{ $whatsAppNumber }}</a> by phone or <a href="{{ \App\WhatsAppContact::url($whatsAppNumber) }}">WhatsApp</a>@endif.</p>
         <p class="enrolment-recovery-intro">Online registration for VISION X 2026 closed on <time datetime="{{ $deadline->toIso8601String() }}">{{ $deadline->format('j F Y \a\t g:i:s A') }} IST</time>.</p>
         <p class="enrolment-recovery-intro">Already registered? You can still retrieve your registration ID by email.</p>
         <a class="button enrolment-closed-action" href="{{ route('registrations.recover') }}">Recover registration ID <x-icon name="arrow-right" /></a>

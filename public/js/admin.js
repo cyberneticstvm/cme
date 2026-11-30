@@ -40,36 +40,26 @@
         const unavailable = checkboxes.filter(checkbox => checkbox.disabled);
         const summary = printForm.querySelector('[data-print-selection]');
         const clear = printForm.querySelector('[data-print-clear]');
-        const inputs = printForm.querySelector('[data-print-inputs]');
+        const input = printForm.querySelector('[data-print-input]');
         const generate = printForm.querySelector('button[type="submit"]');
-        const limit = 2;
         const readSelection = () => {
             try {
                 const saved = JSON.parse(sessionStorage.getItem(passSelectionKey) ?? '[]');
-                return new Map(saved.slice(0, limit));
+                return new Map(saved);
             } catch {
                 return new Map();
             }
         };
         let selection = readSelection();
+        input.name = 'registration_ids';
 
         const updatePrintSelection = () => {
             unavailable.forEach(checkbox => selection.delete(checkbox.value));
             available.forEach(checkbox => {
                 checkbox.checked = selection.has(checkbox.value);
-                checkbox.disabled = selection.size >= limit && !checkbox.checked;
             });
-            inputs.replaceChildren();
-            for (const id of selection.keys()) {
-                const input = document.createElement('input');
-                input.type = 'hidden';
-                input.name = 'registration_ids[]';
-                input.value = id;
-                inputs.append(input);
-            }
-            summary.textContent = selection.size
-                ? selection.size + ' of ' + limit + ' selected · ' + [...selection.values()].join(', ')
-                : '';
+            input.value = JSON.stringify([...selection.keys()]);
+            summary.textContent = selection.size ? selection.size + (selection.size === 1 ? ' pass selected' : ' passes selected') : '';
             clear.hidden = selection.size === 0;
             generate.disabled = selection.size === 0;
             try { sessionStorage.setItem(passSelectionKey, JSON.stringify([...selection])); } catch { /* Selection works on the current page. */ }
@@ -79,7 +69,7 @@
             checkbox.removeAttribute('name');
             checkbox.addEventListener('change', () => {
                 if (!checkbox.checked) { selection.delete(checkbox.value); }
-                else if (selection.size < limit) { selection.set(checkbox.value, checkbox.dataset.printPass); }
+                else { selection.set(checkbox.value, checkbox.dataset.printPass); }
                 updatePrintSelection();
             });
         });

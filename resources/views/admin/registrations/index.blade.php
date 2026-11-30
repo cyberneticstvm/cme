@@ -5,7 +5,7 @@
 <div class="admin-stats" aria-label="All registration statistics">
     <a class="admin-stat admin-stat-total {{ empty($filters['profession']) ? 'is-selected' : '' }}" href="{{ route('admin.dashboard', array_diff_key($filters, ['profession' => true])) }}"><span class="admin-stat-icon"><x-icon name="users" /></span><span class="admin-stat-label">Total registrations</span><strong>{{ number_format($total) }}</strong><span class="admin-stat-caption">{{ number_format($newCount) }} awaiting review <x-icon name="arrow-up-right" /></span></a>
     @foreach($professions as $profession)
-        <a class="admin-stat {{ ($filters['profession'] ?? '') === $profession->value ? 'is-selected' : '' }}" href="{{ route('admin.dashboard', array_merge($filters, ['profession' => $profession->value])) }}"><span class="admin-stat-icon admin-stat-{{ $profession->value }}"><x-profession-icon :profession="$profession->value" /></span><span class="admin-stat-label">{{ $profession->label() }}s</span><strong>{{ number_format($totals[$profession->value] ?? 0) }}</strong><span class="admin-stat-caption">View registrations <x-icon name="arrow-up-right" /></span></a>
+        <a class="admin-stat {{ ($filters['profession'] ?? '') === $profession->value ? 'is-selected' : '' }}" href="{{ route('admin.dashboard', array_merge($filters, ['profession' => $profession->value])) }}"><span class="admin-stat-icon admin-stat-{{ $profession->value }}"><x-profession-icon :profession="$profession->value" /></span><span class="admin-stat-label">{{ $profession->pluralLabel() }}</span><strong>{{ number_format($totals[$profession->value] ?? 0) }}</strong><span class="admin-stat-caption">View registrations <x-icon name="arrow-up-right" /></span></a>
     @endforeach
 </div>
 <section class="admin-register-panel admin-attendance-planning" aria-labelledby="attendance-planning-heading">
@@ -22,11 +22,11 @@
     </dl>
 </section>
 <section class="admin-register-panel" id="registrations" aria-labelledby="registrations-heading">
-    <div class="admin-panel-heading"><div><h2 id="registrations-heading">Registrations <span>{{ number_format($registrations->total()) }}</span></h2><p>{{ $filters ? 'Showing registrations that match your filters.' : 'Every perspective, all in one place.' }}</p></div><span class="admin-event-tag"><span></span>VISION X 2026</span></div>
+    <div class="admin-panel-heading"><div><h2 id="registrations-heading">Registrations <span>{{ number_format($registrations->total()) }}</span></h2><p>{{ $filters ? 'Showing registrations that match your filters.' : 'Every perspective, all in one place.' }}</p></div><a class="admin-button admin-button-primary" href="{{ route('admin.registrations.create') }}"><x-icon name="plus" />Add registration</a></div>
     @if($errors->any())<div class="admin-form-errors" role="alert" tabindex="-1" data-error-summary>@foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>@endif
     <form method="GET" action="{{ route('admin.dashboard') }}" class="admin-filter-form">
         <div class="admin-search"><label class="admin-sr-only" for="q">Search registrations</label><x-icon name="search" /><input type="search" id="q" name="q" value="{{ $filters['q'] ?? '' }}" placeholder="Search name, email, phone, practice or registration ID" maxlength="100"></div>
-        <div class="admin-filter-select"><label for="profession">Profession</label><select id="profession" name="profession"><option value="">All professions</option>@foreach($professions as $profession)<option value="{{ $profession->value }}" @selected(($filters['profession'] ?? '') === $profession->value)>{{ $profession->label() }}s</option>@endforeach</select></div>
+        <div class="admin-filter-select"><label for="profession">Profession or designation</label><select id="profession" name="profession"><option value="">All professions and designations</option>@foreach($professions as $profession)<option value="{{ $profession->value }}" @selected(($filters['profession'] ?? '') === $profession->value)>{{ $profession->pluralLabel() }}</option>@endforeach</select></div>
         <div class="admin-filter-select"><label for="status">Status</label><select id="status" name="status"><option value="">All statuses</option>@foreach($statuses as $status)<option value="{{ $status->value }}" @selected(($filters['status'] ?? '') === $status->value)>{{ $status->label() }}</option>@endforeach</select></div>
         <div class="admin-filter-select"><label for="attendance">Check-in status</label><select id="attendance" name="attendance"><option value="">All check-in statuses</option><option value="checked_in" @selected(($filters['attendance'] ?? '') === 'checked_in')>Checked in</option><option value="not_checked_in" @selected(($filters['attendance'] ?? '') === 'not_checked_in')>Not checked in</option></select></div>
         <div class="admin-filter-select">
@@ -55,14 +55,14 @@
             @csrf
             <div>
                 <h3>Print delegate passes</h3>
-                <p>Select one or two delegates for a single A4 sheet.</p>
+                <p>Select delegates across pages. The PDF fits two passes on each A4 sheet.</p>
                 <p class="admin-print-selection" data-print-selection aria-live="polite"></p>
             </div>
             <div class="admin-print-actions">
                 <button type="button" class="admin-clear" data-print-clear hidden>Clear selection</button>
-                <button type="submit" class="admin-button admin-button-navy"><x-icon name="download" />Generate Pass</button>
+                <button type="submit" class="admin-button admin-button-navy"><x-icon name="download" />Generate passes</button>
             </div>
-            <div data-print-inputs hidden></div>
+            <input type="hidden" data-print-input>
         </form>
     @endif
     @if($registrations->count())
@@ -81,7 +81,7 @@
     </tbody></table></div>
     <div class="admin-pagination"><p>Showing <strong>{{ $registrations->firstItem() }}&ndash;{{ $registrations->lastItem() }}</strong> of <strong>{{ number_format($registrations->total()) }}</strong> registrations</p><nav aria-label="Registration pagination">@if($registrations->onFirstPage())<span aria-disabled="true"><x-icon name="arrow-left" />Previous</span>@else<a href="{{ $registrations->previousPageUrl() }}"><x-icon name="arrow-left" />Previous</a>@endif<span class="admin-current-page">{{ $registrations->currentPage() }} / {{ $registrations->lastPage() }}</span>@if($registrations->hasMorePages())<a href="{{ $registrations->nextPageUrl() }}">Next<x-icon name="arrow-right" /></a>@else<span aria-disabled="true">Next<x-icon name="arrow-right" /></span>@endif</nav></div>
     @else
-    <div class="admin-empty"><span><x-icon name="{{ $filters ? 'search' : 'users' }}" /></span><h3>{{ $filters ? 'No matching registrations.' : 'Your community starts here.' }}</h3><p>{{ $filters ? 'Try a different search or adjust your filters to find a delegate.' : 'New delegate registrations will appear here as they arrive.' }}</p>@if($filters)<a href="{{ route('admin.dashboard') }}" class="admin-button admin-button-navy">Clear filters <x-icon name="arrow-right" /></a>@else<a href="{{ route('registrations.create') }}" class="admin-text-link" target="_blank" rel="noopener">View the registration form <x-icon name="arrow-up-right" /></a>@endif</div>
+    <div class="admin-empty"><span><x-icon name="{{ $filters ? 'search' : 'users' }}" /></span><h3>{{ $filters ? 'No matching registrations.' : 'No registrations yet.' }}</h3><p>{{ $filters ? 'Try a different search or adjust your filters to find a delegate.' : 'New delegate registrations will appear here as they arrive.' }}</p>@if($filters)<a href="{{ route('admin.dashboard') }}" class="admin-button admin-button-navy">Clear filters <x-icon name="arrow-right" /></a>@endif</div>
     @endif
     <div class="admin-panel-foot"><x-icon name="lock" /><span>Delegate details are visible only within this protected workspace. Excel exports include all results matching your current filters.</span></div>
 </section>

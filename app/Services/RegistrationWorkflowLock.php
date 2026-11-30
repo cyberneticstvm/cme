@@ -10,6 +10,8 @@ use Illuminate\Validation\ValidationException;
 
 class RegistrationWorkflowLock
 {
+    private const string BUSY_MESSAGE = 'This registration is being updated. Please wait a moment and try again.';
+
     public function run(Registration $registration, Closure $operation): mixed
     {
         return $this->lockRegistration($registration->id, fn () => $operation(Registration::findOrFail($registration->id)));
@@ -21,20 +23,32 @@ class RegistrationWorkflowLock
         $lockOrder = $registrationIds;
         sort($lockOrder, SORT_NUMERIC);
 
-        return $this->lockInOrder($lockOrder, fn () => $operation(
-            array_map(fn (int $id) => Registration::findOrFail($id), $registrationIds),
-        ));
-    }
+        $locks = [];
 
-    /** @param list<int> $lockOrder */
-    private function lockInOrder(array $lockOrder, Closure $operation): mixed
-    {
-        $id = array_shift($lockOrder);
-        if ($id === null) {
-            return $operation();
+        try {
+            foreach ($lockOrder as $id) {
+                $lock = Cache::lock('registration-workflow:'.$id, 180);
+                $lock->block(5);
+                $locks[] = $lock;
+            }
+
+            $registrations = Registration::query()->whereIntegerInRaw('id', $registrationIds)->get()->keyBy('id');
+            $selected = [];
+
+            foreach ($registrationIds as $index => $id) {
+                $selected[] = $registrations->get($id) ?? throw ValidationException::withMessages([
+                    'registration_ids.'.$index => 'A selected registration could not be found. Clear the selection and try again.',
+                ]);
+            }
+
+            return $operation($selected);
+        } catch (LockTimeoutException) {
+            throw ValidationException::withMessages(['registration' => self::BUSY_MESSAGE]);
+        } finally {
+            foreach (array_reverse($locks) as $lock) {
+                $lock->release();
+            }
         }
-
-        return $this->lockRegistration($id, fn () => $this->lockInOrder($lockOrder, $operation));
     }
 
     private function lockRegistration(int $id, Closure $operation): mixed
@@ -42,7 +56,7 @@ class RegistrationWorkflowLock
         try {
             return Cache::lock('registration-workflow:'.$id, 180)->block(5, $operation);
         } catch (LockTimeoutException) {
-            throw ValidationException::withMessages(['registration' => 'This registration is being updated. Please wait a moment and try again.']);
+            throw ValidationException::withMessages(['registration' => self::BUSY_MESSAGE]);
         }
     }
 }

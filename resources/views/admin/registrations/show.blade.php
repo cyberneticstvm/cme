@@ -7,30 +7,7 @@
 @if($errors->any())<div class="admin-form-errors" role="alert" tabindex="-1" data-error-summary><strong>Please check the highlighted details.</strong><ul>@foreach($errors->getMessages() as $field => $messages)<li><a href="#{{ $field }}">{{ $messages[0] }}</a></li>@endforeach</ul></div>@endif
 <div class="admin-detail-layout"><section class="admin-edit-card" aria-labelledby="details-heading"><div class="admin-card-heading"><span><x-icon name="users" /></span><div><h2 id="details-heading">Delegate details</h2><p>Keep contact and professional information up to date.</p></div></div><form action="{{ route('admin.registrations.update', $registration) }}" method="POST" data-admin-submit>@csrf @method('PUT')
 <div class="admin-edit-grid">
-@foreach([
-    'full_name' => ['Full name', 'text', 120, 'name', 'Enter the delegate’s full name'],
-    'email' => ['Email address', 'email', 254, 'email', 'name@example.com'],
-    'phone' => ['Mobile number', 'tel', 24, 'tel', '+91 98765 43210'],
-    'organisation' => ['Hospital / practice / organisation', 'text', 180, 'organization', 'Enter a hospital, practice or organisation'],
-    'city' => ['City / town', 'text', 100, 'address-level2', 'Enter a city or town'],
-    'state' => ['State / region', 'text', 100, 'address-level1', 'Enter a state or region'],
-] as $name => [$label, $type, $maxLength, $autocomplete, $placeholder])
-    <div class="admin-field">
-        <label for="{{ $name }}">{{ $label }} @if($name !== 'organisation')<span>*</span>@else<small>Optional</small>@endif</label>
-        <input id="{{ $name }}" name="{{ $name }}" type="{{ $type }}" maxlength="{{ $maxLength }}" autocomplete="{{ $autocomplete }}" placeholder="{{ $placeholder }}" value="{{ is_string(old($name, $registration->$name)) ? old($name, $registration->$name) : $registration->$name }}" @required($name !== 'organisation') @error($name) aria-invalid="true" aria-describedby="{{ $name }}-error" @enderror>
-        @error($name)<p class="admin-field-error" id="{{ $name }}-error">{{ $message }}</p>@enderror
-    </div>
-@endforeach
-<div class="admin-field">
-    <label for="profession">Profession <span>*</span></label>
-    <select id="profession" name="profession" required>
-        <option value="" disabled @selected(blank(old('profession', $registration->profession->value)))>Select a profession</option>
-        @foreach($professions as $profession)
-            <option value="{{ $profession->value }}" @selected(old('profession', $registration->profession->value) === $profession->value)>{{ $profession->label() }}</option>
-        @endforeach
-    </select>
-    @error('profession')<p class="admin-field-error">{{ $message }}</p>@enderror
-</div>
+@include('admin.registrations.fields', ['registration' => $registration])
 <div class="admin-field">
     <label for="status">Registration status <span>*</span></label>
     <select id="status" name="status" required>

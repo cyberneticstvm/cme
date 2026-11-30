@@ -20,7 +20,7 @@ class RegistrationController extends Controller
     public function create(): View
     {
         return view('registrations.create', [
-            'professions' => Profession::cases(),
+            'professions' => Profession::publicRegistrationOptions(),
             'registrationIsOpen' => RegistrationDeadline::isOpen(),
             'deadline' => RegistrationDeadline::at(),
         ]);
