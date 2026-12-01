@@ -15,6 +15,7 @@
         .pass-face { top: 0; left: 0; }
         .pass-face-rotated { transform: rotate(180deg); transform-origin: center center; }
         .pass-artwork { position: absolute; left: {{ ($width - $artworkWidth) / 2 }}pt; top: {{ $passTopMargin }}pt; width: {{ $artworkWidth }}pt; height: 386.7pt; }
+        .pass-role { position: absolute; left: 0; top: 186pt; width: 100%; color: #fff; font-size: 30pt; font-weight: bold; text-align: center; }
         .pass-field { position: absolute; left: 108pt; width: {{ $fieldWidth }}pt; font-weight: bold; white-space: nowrap; }
         .pass-rule { position: absolute; left: 107pt; width: {{ $fieldWidth + 1 }}pt; border-top: .5pt solid #243456; }
         .pass-qr { position: absolute; left: 207pt; top: 244pt; width: 63pt; height: 63pt; }
@@ -53,7 +54,10 @@
                 @foreach ($print ? [false, true] : [false] as $rotated)
                     <div class="pass-slot" style="left: {{ $column * $width }}pt; top: {{ $rotated ? $height : 0 }}pt">
                         <div class="pass-face{{ $rotated ? ' pass-face-rotated' : '' }}">
-                            <img class="pass-artwork" src="{{ $artwork }}" alt="VISION X 2026 official delegate badge artwork">
+                            <img class="pass-artwork" src="{{ $badge['artwork'] }}" alt="VISION X 2026 official badge artwork">
+                            @if ($badge['role'] !== null)
+                                <div class="pass-role">{{ $badge['role'] }}</div>
+                            @endif
                             @foreach ($badge['fields'] as $field)
                                 @php($bottom = [254.3, 272.8, 290.7, 309.2][$loop->index])
                                 <div class="pass-rule" style="top: {{ $bottom }}pt"></div>

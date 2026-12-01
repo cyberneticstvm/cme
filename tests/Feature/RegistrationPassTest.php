@@ -12,8 +12,10 @@ use Illuminate\Mail\Mailables\Attachment;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Illuminate\View\View as BladeView;
 use PHPUnit\Framework\Attributes\TestWith;
 use RuntimeException;
 use Tests\TestCase;
@@ -175,6 +177,27 @@ class RegistrationPassTest extends TestCase
         $this->signInAsAdmin();
         $this->get(route('admin.registrations.pass.download', $registration))->assertNotFound();
         $this->assertNull($registration->fresh()->pass_id);
+    }
+
+    #[TestWith(['doctor', null, 'visionx-2026-delegate-pass-template.png'])]
+    #[TestWith(['staff', 'STAFF', 'visionx-2026-staff-speaker-pass-template.png'])]
+    #[TestWith(['speaker', 'SPEAKER', 'visionx-2026-staff-speaker-pass-template.png'])]
+    public function test_individual_pass_download_uses_the_title_and_artwork_for_its_profession(string $profession, ?string $title, string $artwork): void
+    {
+        $registration = $this->issued();
+        $registration->forceFill(['profession' => $profession, 'pass_qr_version' => PassQrCode::VERSION])->save();
+        $this->signInAsAdmin();
+        $badge = null;
+        View::composer('passes.delegate', function (BladeView $view) use (&$badge): void {
+            $badge = $view->getData()['badges'][0];
+        });
+
+        $this->get(route('admin.registrations.pass.download', $registration))
+            ->assertOk()->assertDownload('VISION-X-2026-pass-'.$registration->reference.'.pdf')->assertHeader('Content-Type', 'application/pdf');
+
+        $this->assertIsArray($badge);
+        $this->assertSame($title, $badge['role']);
+        $this->assertSame(hash_file('sha256', public_path('images/'.$artwork)), hash_file('sha256', $badge['artwork']));
     }
 
     public function test_admin_can_prepare_a_pass_preview_before_emailing_the_same_credential(): void

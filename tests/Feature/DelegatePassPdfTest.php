@@ -9,8 +9,10 @@ use App\Services\PassQrCode;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Illuminate\View\View as BladeView;
 use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\Mime\Email;
 use Symfony\Component\Mime\Part\DataPart;
@@ -40,15 +42,37 @@ class DelegatePassPdfTest extends TestCase
         $this->assertStringStartsWith('%PDF-', $bytes);
         preg_match('/\/Count\s+([1-9][0-9]*)/', $bytes, $pageCount);
         $this->assertSame('1', $pageCount[1] ?? null, 'Delegate passes must fit on one page.');
+        $this->assertMatchesRegularExpression('/\/Subtype\s+\/Image\s+\/Width\s+413\s+\/Height\s+585\b/', $bytes);
         $this->assertGreaterThan(15000, strlen($bytes));
+    }
+
+    public function test_print_sheet_uses_role_titles_and_alternate_artwork_for_staff_and_speakers(): void
+    {
+        $delegate = $this->issued('Dr Meera Nair');
+        $delegate->profession = 'doctor';
+        $staff = $this->issued('Arun Menon');
+        $staff->profession = 'staff';
+        $speaker = $this->issued('Asha Nair');
+        $speaker->profession = 'speaker';
+        $renderedRoles = [];
+        View::composer('passes.delegate', function (BladeView $view) use (&$renderedRoles): void {
+            $renderedRoles[] = array_column($view->getData()['badges'], 'role');
+        });
+
+        $pdf = app(DelegatePassPdf::class);
+        $printSheet = $pdf->renderPrintSheet([$delegate, $staff, $speaker]);
+
+        $this->assertSame([[null, 'STAFF', 'SPEAKER']], $renderedRoles);
+        $this->assertSame(2, preg_match_all('/\/Subtype\s+\/Image\s+\/Width\s+413\s+\/Height\s+585\b/', $printSheet));
     }
 
     public function test_pass_and_mail_templates_escape_delegate_text_and_include_correct_id(): void
     {
         $registration = $this->issued('<script>delegate</script>');
         $html = view('passes.delegate', [
-            'artwork' => '',
             'badges' => [[
+                'artwork' => '',
+                'role' => null,
                 'fields' => [
                     ['lines' => [$registration->full_name], 'size' => 9.5, 'lineHeight' => 10.9],
                     ['lines' => [$registration->reference], 'size' => 9.5, 'lineHeight' => 10.9],

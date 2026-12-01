@@ -64,6 +64,7 @@ class RegistrationCertificateService
         if ($registration->certificate_id) {
             Storage::disk('certificates')->delete([
                 $registration->certificatePath(),
+                $registration->certificate_id.'-v4.pdf',
                 $registration->certificate_id.'-v3.pdf',
                 $registration->certificate_id.'-v2.pdf',
                 $registration->certificate_id.'.pdf',

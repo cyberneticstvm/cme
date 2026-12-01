@@ -16,7 +16,7 @@ class ParticipationCertificatePdf
 {
     private const float NAME_WIDTH = 440;
 
-    private const float NAME_SIZE = 37;
+    private const float NAME_SIZE = 60;
 
     public function render(Registration $registration): string
     {
@@ -54,8 +54,13 @@ class ParticipationCertificatePdf
         $pdf->render();
 
         $canvas = $pdf->getCanvas();
+        $name = Str::squish($registration->full_name);
+        $scriptFont = resource_path('fonts/AlexBrush-Regular');
+        $usesScript = array_all(mb_str_split($name), fn (string $character): bool => $canvas->font_supports_char($scriptFont, $character));
+        $nameFont = $usesScript ? $scriptFont : $fonts->getFont('DejaVu Serif', 'italic');
+
         $canvas->filled_rectangle(196.5, 259.5, 454.5, 68.3, [254 / 255, 254 / 255, 254 / 255]);
-        $this->drawName($canvas, Str::squish($registration->full_name), $fonts->getFont('DejaVu Sans', 'bold'));
+        $this->drawName($canvas, $name, $nameFont, $usesScript ? self::NAME_SIZE : 37);
 
         $canvas->filled_rectangle(68, 347.5, 706, 69, [254 / 255, 253 / 255, 253 / 255]);
         $statementFont = $fonts->getFont('DejaVu Serif');
@@ -65,17 +70,17 @@ class ParticipationCertificatePdf
             'in association with Devi Eye Hospital and Indian Optometrists Association Kerala.',
         ];
         foreach ($statement as $line => $text) {
-            $this->drawCenteredLine($canvas, $text, $statementFont, 13, 363 + $line * 17, [0.21, 0.15, 0.12]);
+            $this->drawCenteredLine($canvas, $text, $statementFont, 11, 362 + $line * 15, [0.21, 0.15, 0.12]);
         }
 
         return $pdf->output();
     }
 
-    private function drawName(Canvas $canvas, string $name, string $font): void
+    private function drawName(Canvas $canvas, string $name, string $font, float $maximumSize): void
     {
-        $size = $this->fitName($canvas, [$name], $font, self::NAME_SIZE);
-        if ($size >= 25) {
-            $this->drawCenteredLine($canvas, $name, $font, $size, 307 - (self::NAME_SIZE - $size) * 0.3);
+        $size = $this->fitName($canvas, [$name], $font, $maximumSize);
+        if ($size >= 29) {
+            $this->drawCenteredLine($canvas, $name, $font, $size, 313 - (self::NAME_SIZE - $size) * 0.25);
 
             return;
         }

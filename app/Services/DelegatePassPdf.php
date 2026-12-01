@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Registration;
+use App\Profession;
 use Dompdf\Dompdf;
 use Dompdf\FontMetrics;
 use Dompdf\Options;
@@ -52,21 +53,27 @@ class DelegatePassPdf
         $pdf->setPaper([0, 0, self::BADGE_WIDTH * ($print ? 2 : 1), self::BADGE_HEIGHT * ($print ? 2 : 1)]);
         $metrics = $pdf->getFontMetrics();
         $badges = [];
+        $artworkSources = [];
 
         foreach ($registrations as $registration) {
             if (! $registration->canIssuePass()) {
                 throw ValidationException::withMessages(['registration' => 'Cancelled registrations cannot receive delegate passes.']);
             }
 
-            $values = [$registration->full_name, $registration->profession->label(), $registration->organisation ?? '', $registration->reference];
+            $profession = $registration->profession;
+            $professionLabel = $profession->label();
+            $hasRoleBadge = in_array($profession, [Profession::Staff, Profession::Speaker], true);
+            $artwork = $hasRoleBadge ? 'visionx-2026-staff-speaker-pass-template.png' : 'visionx-2026-delegate-pass-template.png';
+            $values = [$registration->full_name, $professionLabel, $registration->organisation ?? '', $registration->reference];
             $badges[] = [
+                'artwork' => $artworkSources[$artwork] ??= $this->artworkSource($artwork),
+                'role' => $hasRoleBadge ? Str::upper($professionLabel) : null,
                 'fields' => array_map(fn (string $value) => $this->fitField($metrics, $value), $values),
                 'qr' => $this->qr->dataUri($registration->pass_id),
             ];
         }
 
         $pdf->loadHtml(view('passes.delegate', [
-            'artwork' => public_path('images/visionx-2026-delegate-pass-template.png'),
             'badges' => $badges,
             'width' => self::BADGE_WIDTH,
             'height' => self::BADGE_HEIGHT,
@@ -77,6 +84,14 @@ class DelegatePassPdf
         $pdf->render();
 
         return $pdf->output();
+    }
+
+    private function artworkSource(string $filename): string
+    {
+        $path = public_path('images/'.$filename);
+        $uri = 'file://'.$path;
+
+        return is_readable($uri) ? $uri : 'data:image/png;base64,'.base64_encode(file_get_contents($path));
     }
 
     /** @return array{lines: list<string>, size: float, lineHeight: float} */

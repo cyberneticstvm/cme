@@ -79,7 +79,7 @@ class Registration extends Model
 
     public function certificatePath(): ?string
     {
-        return $this->certificate_id ? $this->certificate_id.'-v4.pdf' : null;
+        return $this->certificate_id ? $this->certificate_id.'-v5.pdf' : null;
     }
 
     public function passPath(): ?string
