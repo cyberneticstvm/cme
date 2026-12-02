@@ -54,15 +54,18 @@ class DelegatePassPdfTest extends TestCase
         $staff->profession = 'staff';
         $speaker = $this->issued('Asha Nair');
         $speaker->profession = 'speaker';
+        $staffDoctor = $this->issued('Dr Divya Menon');
+        $staffDoctor->profession = 'doctor';
+        $staffDoctor->participant_type = 'staff';
         $renderedRoles = [];
         View::composer('passes.delegate', function (BladeView $view) use (&$renderedRoles): void {
             $renderedRoles[] = array_column($view->getData()['badges'], 'role');
         });
 
         $pdf = app(DelegatePassPdf::class);
-        $printSheet = $pdf->renderPrintSheet([$delegate, $staff, $speaker]);
+        $printSheet = $pdf->renderPrintSheet([$delegate, $staff, $speaker, $staffDoctor]);
 
-        $this->assertSame([[null, 'STAFF', 'SPEAKER']], $renderedRoles);
+        $this->assertSame([[null, 'STAFF', 'SPEAKER', 'STAFF']], $renderedRoles);
         $this->assertSame(2, preg_match_all('/\/Subtype\s+\/Image\s+\/Width\s+413\s+\/Height\s+585\b/', $printSheet));
     }
 

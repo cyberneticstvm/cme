@@ -138,6 +138,34 @@
 .admin-filter-date small { display: block; margin: -3px 0 5px; color: #5c7f9a; font-size: 10px; }
 .admin-attendance-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .admin-registration-consent { display: flex; align-items: flex-start; gap: 10px; color: #173c59; font-size: 13px; line-height: 1.5; }
+.admin-participant-type { min-width: 0; margin: 0; padding: 0; border: 0; }
+.admin-participant-type legend { padding: 0; margin-bottom: 9px; color: #315775; font-size: 10px; font-weight: 600; line-height: 1.7; }
+.admin-participant-type legend span { color: #b75b27; }
+.admin-participant-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.admin-participant-option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 48px;
+    padding: 8px 12px;
+    border: 1px solid #d5e1ec;
+    border-radius: 8px;
+    background: #fcfdff;
+    color: #204e70;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.admin-participant-option input { width: 16px; height: 16px; margin: 0; flex: none; accent-color: #166c9f; }
+.admin-participant-option:hover { border-color: #2589bf; }
+.admin-participant-option:has(input:checked) { border-color: #2589bf; background: #eef7fd; }
+.admin-participant-option:has(input:focus-visible) { outline: 2px solid #166c9f; outline-offset: 2px; }
+.admin-participant-option:has(input[aria-invalid="true"]) { border-color: #c96b57; }
+.admin-participant-help { margin: 6px 0 0; color: #526f85; font-size: 11px; line-height: 1.5; }
+@media (max-width: 640px) {
+    .admin-participant-type legend { font-size: 11px; }
+    .admin-participant-option { min-height: 49px; font-size: 14px; }
+}
 @media (min-width: 641px) {
     .admin-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }

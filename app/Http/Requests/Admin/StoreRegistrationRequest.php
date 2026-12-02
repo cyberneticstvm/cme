@@ -3,6 +3,8 @@
 namespace App\Http\Requests\Admin;
 
 use App\Http\Requests\RegistrationDetailsRequest;
+use App\ParticipantType;
+use Illuminate\Validation\Rule;
 
 class StoreRegistrationRequest extends RegistrationDetailsRequest
 {
@@ -18,6 +20,7 @@ class StoreRegistrationRequest extends RegistrationDetailsRequest
     {
         return [
             ...$this->registrationDetailsRules(),
+            'participant_type' => ['sometimes', 'required', Rule::enum(ParticipantType::class)],
             'consent' => ['required', 'accepted'],
         ];
     }

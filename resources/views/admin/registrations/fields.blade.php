@@ -1,3 +1,5 @@
+@use('App\ParticipantType')
+
 @foreach([
     'full_name' => ['Full name', 'text', 120, 'name', 'Enter the delegate’s full name'],
     'email' => ['Email address', 'email', 254, 'email', 'name@example.com'],
@@ -24,3 +26,17 @@
     </select>
     @error('profession')<p class="admin-field-error" id="profession-error">{{ $message }}</p>@enderror
 </div>
+@php($selectedParticipantType = old('participant_type', $registration?->participant_type?->value ?? ParticipantType::Delegate->value))
+<fieldset class="admin-participant-type" id="participant_type" aria-describedby="participant_type-help @error('participant_type') participant_type-error @enderror">
+    <legend>Participant type <span>*</span></legend>
+    <div class="admin-participant-options">
+        @foreach(ParticipantType::cases() as $participantType)
+            <label class="admin-participant-option">
+                <input type="radio" name="participant_type" value="{{ $participantType->value }}" @checked($selectedParticipantType === $participantType->value) required @error('participant_type') aria-invalid="true" @enderror>
+                {{ $participantType->label() }}
+            </label>
+        @endforeach
+    </div>
+    <p class="admin-participant-help" id="participant_type-help">A Staff designation also prints a STAFF pass.</p>
+    @error('participant_type')<p class="admin-field-error" id="participant_type-error">{{ $message }}</p>@enderror
+</fieldset>

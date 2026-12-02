@@ -56,18 +56,21 @@ class AdminRegistrationsTest extends TestCase
 
         $this->get(route('admin.registrations.create'))->assertOk()
             ->assertSee('action="'.route('admin.registrations.store').'"', false)
-            ->assertSeeText(['Doctor', 'Optometrist', 'Optician', 'Speaker', 'Staff', 'Save registration']);
+            ->assertSeeText(['Doctor', 'Optometrist', 'Optician', 'Speaker', 'Staff', 'Participant type', 'Save registration'])
+            ->assertSee('type="radio" name="participant_type" value="delegate" checked', false)
+            ->assertSee('type="radio" name="participant_type" value="staff"', false);
     }
 
-    #[TestWith(['speaker', 'Speaker'])]
-    #[TestWith(['staff', 'Staff'])]
-    public function test_admin_can_register_and_find_attendees_by_designation_after_closure(string $designation, string $label): void
+    #[TestWith(['speaker', 'Speaker', 'delegate'])]
+    #[TestWith(['staff', 'Staff', 'staff'])]
+    #[TestWith(['optometrist', 'Optometrist', 'staff'])]
+    public function test_admin_can_register_and_find_attendees_by_designation_after_closure(string $designation, string $label, string $participantType): void
     {
         $this->travelTo('2026-12-01 09:00:00 Asia/Kolkata');
         $this->signInAsAdmin();
         Mail::fake();
         $payload = Registration::factory()->raw([
-            'profession' => $designation, 'email' => ' AFTER-CLOSURE@EXAMPLE.TEST ', 'phone' => '+91 (98765) 43210',
+            'profession' => $designation, 'participant_type' => $participantType, 'email' => ' AFTER-CLOSURE@EXAMPLE.TEST ', 'phone' => '+91 (98765) 43210',
             'consent' => '1', 'reference' => 'client-provided', 'status' => 'confirmed',
         ]);
 
@@ -78,7 +81,7 @@ class AdminRegistrationsTest extends TestCase
         $response->assertRedirectToRoute('admin.registrations.show', $registration);
         $this->assertDatabaseHas('registrations', [
             'email' => 'after-closure@example.test', 'phone' => '+919876543210',
-            'profession' => $designation, 'reference' => '10000', 'status' => 'new',
+            'profession' => $designation, 'participant_type' => $participantType, 'reference' => '10000', 'status' => 'new',
         ]);
         $this->assertTrue($registration->consented_at->equalTo(now()));
         Mail::assertNothingSent();
@@ -87,17 +90,17 @@ class AdminRegistrationsTest extends TestCase
             ->assertViewHas('registrations', fn ($rows) => $rows->total() === 1 && $rows->first()->is($registration));
     }
 
-    public function test_admin_registration_validates_unique_email_and_attendee_consent(): void
+    public function test_admin_registration_validates_unique_email_participant_type_and_attendee_consent(): void
     {
         Registration::factory()->create(['email' => 'existing@example.test']);
         $this->signInAsAdmin();
         Mail::fake();
 
         $response = $this->post(route('admin.registrations.store'), Registration::factory()->raw([
-            'email' => ' EXISTING@EXAMPLE.TEST ', 'profession' => 'staff',
+            'email' => ' EXISTING@EXAMPLE.TEST ', 'profession' => 'staff', 'participant_type' => 'speaker',
         ]));
 
-        $response->assertRedirectToRoute('admin.registrations.create')->assertSessionHasErrors(['email', 'consent']);
+        $response->assertRedirectToRoute('admin.registrations.create')->assertSessionHasErrors(['email', 'participant_type', 'consent']);
         $this->assertDatabaseCount('registrations', 1);
         Mail::assertNothingSent();
     }
@@ -157,18 +160,20 @@ class AdminRegistrationsTest extends TestCase
         $this->get(route('admin.dashboard', [$field => $value]))->assertRedirectToRoute('admin.dashboard')->assertSessionHasErrors($field);
     }
 
-    public function test_admin_can_update_details_status_and_notes_without_sending_emails(): void
+    public function test_admin_can_update_details_participant_type_status_and_notes_without_sending_emails(): void
     {
         $registration = Registration::factory()->create(['email' => 'existing@example.test', 'attendance_intention' => 'undecided']);
         $this->signInAsAdmin();
         Mail::fake();
-        $payload = $this->payload($registration, ['email' => ' UPDATED@EXAMPLE.TEST ', 'phone' => '+91 (98765) 43210', 'status' => 'confirmed', 'admin_notes' => 'Confirmed by organising team.', 'reference' => 'visitor-controlled']);
+        $payload = $this->payload($registration, ['email' => ' UPDATED@EXAMPLE.TEST ', 'phone' => '+91 (98765) 43210', 'participant_type' => 'staff', 'status' => 'confirmed', 'admin_notes' => 'Confirmed by organising team.', 'reference' => 'visitor-controlled']);
 
         $this->put(route('admin.registrations.update', $registration), $payload)->assertRedirectToRoute('admin.registrations.show', $registration)->assertSessionHasNoErrors();
 
-        $this->assertDatabaseHas('registrations', ['id' => $registration->id, 'email' => 'updated@example.test', 'phone' => '+919876543210', 'status' => 'confirmed', 'admin_notes' => 'Confirmed by organising team.', 'reference' => $registration->reference, 'attendance_intention' => 'undecided']);
+        $this->assertDatabaseHas('registrations', ['id' => $registration->id, 'email' => 'updated@example.test', 'phone' => '+919876543210', 'participant_type' => 'staff', 'status' => 'confirmed', 'admin_notes' => 'Confirmed by organising team.', 'reference' => $registration->reference, 'attendance_intention' => 'undecided']);
         $this->assertNull($registration->fresh()->acknowledgement_sent_at);
         Mail::assertNothingSent();
+        $this->get(route('admin.registrations.show', $registration))->assertOk()
+            ->assertSee('type="radio" name="participant_type" value="staff" checked', false);
     }
 
     public function test_registration_edit_fields_have_placeholders_and_select_prompts(): void
@@ -233,14 +238,14 @@ class AdminRegistrationsTest extends TestCase
         Mail::assertNothingSent();
     }
 
-    public function test_editing_rejects_duplicate_email_and_invalid_status_without_changes(): void
+    public function test_editing_rejects_duplicate_email_invalid_participant_type_and_invalid_status_without_changes(): void
     {
         $registration = Registration::factory()->create(['email' => 'existing@example.test']);
         Registration::factory()->create(['email' => 'duplicate@example.test']);
         $this->signInAsAdmin();
         Mail::fake();
 
-        $this->put(route('admin.registrations.update', $registration), $this->payload($registration, ['email' => 'DUPLICATE@EXAMPLE.TEST', 'status' => 'invalid']))->assertSessionHasErrors(['email', 'status']);
+        $this->put(route('admin.registrations.update', $registration), $this->payload($registration, ['email' => 'DUPLICATE@EXAMPLE.TEST', 'participant_type' => 'speaker', 'status' => 'invalid']))->assertSessionHasErrors(['email', 'participant_type', 'status']);
 
         $this->assertDatabaseHas('registrations', ['id' => $registration->id, 'email' => 'existing@example.test', 'status' => 'new']);
         Mail::assertNothingSent();
@@ -344,16 +349,16 @@ class AdminRegistrationsTest extends TestCase
         $this->get(route('admin.registrations.show', $registration))->assertOk()->assertSee('Remove registration')->assertSee('Delete this registration?');
     }
 
-    public function test_public_registration_cannot_set_admin_status_or_notes(): void
+    public function test_public_registration_cannot_set_admin_fields(): void
     {
         $this->travelTo('2026-11-27 12:00:00 UTC');
         Mail::fake();
         $payload = Registration::factory()->raw(['profession' => 'doctor', 'email' => 'newdelegate@example.test']);
 
-        $this->post(route('registrations.store'), array_merge($payload, ['consent' => '1', 'status' => 'confirmed', 'admin_notes' => 'Untrusted notes', 'attendance_intention' => 'attending']))
+        $this->post(route('registrations.store'), array_merge($payload, ['consent' => '1', 'participant_type' => 'staff', 'status' => 'confirmed', 'admin_notes' => 'Untrusted notes', 'attendance_intention' => 'attending']))
             ->assertRedirectToRoute('registrations.thanks');
 
-        $this->assertDatabaseHas('registrations', ['email' => 'newdelegate@example.test', 'status' => 'new', 'admin_notes' => null, 'attendance_intention' => 'awaiting_response']);
+        $this->assertDatabaseHas('registrations', ['email' => 'newdelegate@example.test', 'participant_type' => 'delegate', 'status' => 'new', 'admin_notes' => null, 'attendance_intention' => 'awaiting_response']);
     }
 
     /** @param array<string, mixed> $overrides

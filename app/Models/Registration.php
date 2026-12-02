@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\AttendanceIntention;
+use App\ParticipantType;
 use App\Profession;
 use App\RegistrationStatus;
 use App\Services\RegistrationReferenceGenerator;
@@ -14,7 +15,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
-#[Fillable(['full_name', 'profession', 'email', 'phone', 'organisation', 'city', 'state', 'message'])]
+#[Fillable(['full_name', 'profession', 'participant_type', 'email', 'phone', 'organisation', 'city', 'state', 'message'])]
 class Registration extends Model
 {
     /** @use HasFactory<RegistrationFactory> */
@@ -92,6 +93,7 @@ class Registration extends Model
     {
         return [
             'profession' => Profession::class,
+            'participant_type' => ParticipantType::class,
             'status' => RegistrationStatus::class,
             'attendance_intention' => AttendanceIntention::class,
             'pass_issued_at' => 'immutable_datetime',

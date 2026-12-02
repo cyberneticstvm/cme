@@ -86,13 +86,13 @@ class RegistrationController extends Controller
     {
         $lock->run($registration, function (Registration $current) use ($request, $passes, $certificates): void {
             $emailChanged = $current->email !== $request->validated('email');
-            $current->fill($request->safe()->only(['full_name', 'profession', 'email', 'phone', 'organisation', 'city', 'state', 'message']));
+            $current->fill($request->safe()->only(['full_name', 'profession', 'participant_type', 'email', 'phone', 'organisation', 'city', 'state', 'message']));
             $current->status = $request->enum('status', RegistrationStatus::class);
             if ($request->validated('attendance_intention') !== null) {
                 $current->attendance_intention = $request->enum('attendance_intention', AttendanceIntention::class);
             }
             $current->admin_notes = $request->validated('admin_notes');
-            $passChanged = $current->isDirty(['full_name', 'profession', 'email', 'organisation', 'city', 'state'])
+            $passChanged = $current->isDirty(['full_name', 'profession', 'participant_type', 'email', 'organisation', 'city', 'state'])
                 || $current->status === RegistrationStatus::Cancelled;
             $certificateChanged = $current->isDirty(['full_name', 'email', 'profession', 'organisation'])
                 || $current->status === RegistrationStatus::Cancelled;

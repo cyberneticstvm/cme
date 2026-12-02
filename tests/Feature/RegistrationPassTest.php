@@ -114,8 +114,9 @@ class RegistrationPassTest extends TestCase
 
     #[TestWith(['email', 'new@example.test'])]
     #[TestWith(['full_name', 'Updated Delegate'])]
+    #[TestWith(['participant_type', 'staff'])]
     #[TestWith(['status', 'cancelled'])]
-    public function test_contact_changes_and_cancellation_revoke_an_existing_pass(string $field, string $value): void
+    public function test_changes_to_pass_details_and_cancellation_revoke_an_existing_pass(string $field, string $value): void
     {
         $registration = $this->issued();
         $path = $registration->passPath();
@@ -179,13 +180,15 @@ class RegistrationPassTest extends TestCase
         $this->assertNull($registration->fresh()->pass_id);
     }
 
-    #[TestWith(['doctor', null, 'visionx-2026-delegate-pass-template.png'])]
-    #[TestWith(['staff', 'STAFF', 'visionx-2026-staff-speaker-pass-template.png'])]
-    #[TestWith(['speaker', 'SPEAKER', 'visionx-2026-staff-speaker-pass-template.png'])]
-    public function test_individual_pass_download_uses_the_title_and_artwork_for_its_profession(string $profession, ?string $title, string $artwork): void
+    #[TestWith(['doctor', 'delegate', null, 'visionx-2026-delegate-pass-template.png'])]
+    #[TestWith(['staff', 'delegate', 'STAFF', 'visionx-2026-staff-speaker-pass-template.png'])]
+    #[TestWith(['speaker', 'delegate', 'SPEAKER', 'visionx-2026-staff-speaker-pass-template.png'])]
+    #[TestWith(['doctor', 'staff', 'STAFF', 'visionx-2026-staff-speaker-pass-template.png'])]
+    #[TestWith(['speaker', 'staff', 'STAFF', 'visionx-2026-staff-speaker-pass-template.png'])]
+    public function test_individual_pass_download_uses_the_title_and_artwork_for_its_role(string $profession, string $participantType, ?string $title, string $artwork): void
     {
         $registration = $this->issued();
-        $registration->forceFill(['profession' => $profession, 'pass_qr_version' => PassQrCode::VERSION])->save();
+        $registration->forceFill(['profession' => $profession, 'participant_type' => $participantType, 'pass_qr_version' => PassQrCode::VERSION])->save();
         $this->signInAsAdmin();
         $badge = null;
         View::composer('passes.delegate', function (BladeView $view) use (&$badge): void {

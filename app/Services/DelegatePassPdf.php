@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Registration;
+use App\ParticipantType;
 use App\Profession;
 use Dompdf\Dompdf;
 use Dompdf\FontMetrics;
@@ -61,13 +62,16 @@ class DelegatePassPdf
             }
 
             $profession = $registration->profession;
-            $professionLabel = $profession->label();
-            $hasRoleBadge = in_array($profession, [Profession::Staff, Profession::Speaker], true);
-            $artwork = $hasRoleBadge ? 'visionx-2026-staff-speaker-pass-template.png' : 'visionx-2026-delegate-pass-template.png';
-            $values = [$registration->full_name, $professionLabel, $registration->organisation ?? '', $registration->reference];
+            $role = match (true) {
+                $registration->participant_type === ParticipantType::Staff, $profession === Profession::Staff => 'STAFF',
+                $profession === Profession::Speaker => 'SPEAKER',
+                default => null,
+            };
+            $artwork = $role !== null ? 'visionx-2026-staff-speaker-pass-template.png' : 'visionx-2026-delegate-pass-template.png';
+            $values = [$registration->full_name, $profession->label(), $registration->organisation ?? '', $registration->reference];
             $badges[] = [
                 'artwork' => $artworkSources[$artwork] ??= $this->artworkSource($artwork),
-                'role' => $hasRoleBadge ? Str::upper($professionLabel) : null,
+                'role' => $role,
                 'fields' => array_map(fn (string $value) => $this->fitField($metrics, $value), $values),
                 'qr' => $this->qr->dataUri($registration->pass_id),
             ];
