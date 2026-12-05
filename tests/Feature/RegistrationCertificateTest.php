@@ -38,7 +38,7 @@ class RegistrationCertificateTest extends TestCase
         $this->call($method, $path)->assertRedirectToRoute('admin.login');
 
         Mail::assertNothingSent();
-        Storage::disk('certificates')->assertDirectoryEmpty('/');
+        $this->assertSame([], Storage::disk('certificates')->allFiles('/'));
     }
 
     #[TestWith(['new', null])]
@@ -54,7 +54,7 @@ class RegistrationCertificateTest extends TestCase
             ->assertSessionHasErrors(['certificate' => 'Certificates can be issued only to checked-in delegates with an active registration.']);
         $this->assertNull($registration->fresh()->certificate_id);
         Mail::assertNothingSent();
-        Storage::disk('certificates')->assertDirectoryEmpty('/');
+        $this->assertSame([], Storage::disk('certificates')->allFiles('/'));
     }
 
     public function test_a_cancelled_registration_cannot_view_or_download_a_previously_issued_certificate(): void
@@ -82,8 +82,15 @@ class RegistrationCertificateTest extends TestCase
             ->assertHeader('X-Robots-Tag', 'noindex, nofollow')
             ->assertHeader('Referrer-Policy', 'no-referrer')
             ->assertHeader('Cache-Control', 'no-store, private')
-            ->assertSeeText(['Certificate verified', 'Dr Meera Nair <script>demo</script>', 'Meera Eye Clinic', 'Doctor',
-                $registration->certificate_number, 'VISION X 2026 Optometry CME Programme', 'Gemini Heights Auditorium'])
+            ->assertSeeText([
+                'Certificate verified',
+                'Dr Meera Nair <script>demo</script>',
+                'Meera Eye Clinic',
+                'Doctor',
+                $registration->certificate_number,
+                'VISION X 2026 Optometry CME Programme',
+                'Gemini Heights Auditorium'
+            ])
             ->assertDontSee(['<script>demo</script>', $registration->email, $registration->phone, $registration->admin_notes], false);
     }
 
@@ -122,16 +129,16 @@ class RegistrationCertificateTest extends TestCase
 
         $registration->refresh();
         $this->assertTrue(Str::isUuid($registration->certificate_id));
-        $this->assertSame('VX26-PC-'.$registration->reference, $registration->certificate_number);
+        $this->assertSame('VX26-PC-' . $registration->reference, $registration->certificate_number);
         $this->assertSame('event-admin', $registration->certificate_issued_by);
         $this->assertSame(now()->toDateTimeString(), $registration->certificate_issued_at->toDateTimeString());
         $this->assertNotNull($registration->certificate_sent_at);
         $this->assertSame($registration->email, $registration->certificate_sent_to);
-        Storage::disk('certificates')->assertExists($registration->certificatePath());
-        Mail::assertSent(ParticipationCertificate::class, fn (ParticipationCertificate $mail): bool => $mail->hasTo($registration->email)
+        $this->assertTrue(Storage::disk('certificates')->exists($registration->certificatePath()));
+        Mail::assertSent(ParticipationCertificate::class, fn(ParticipationCertificate $mail): bool => $mail->hasTo($registration->email)
             && ! $mail->hasTo('other@example.test')
             && $mail->hasAttachment(Attachment::fromStorageDisk('certificates', $registration->certificatePath())
-                ->as('VISION-X-2026-certificate-'.$registration->reference.'.pdf')->withMime('application/pdf')));
+                ->as('VISION-X-2026-certificate-' . $registration->reference . '.pdf')->withMime('application/pdf')));
         Mail::assertSentCount(1);
         $this->get(route('admin.registrations.certificate.download', $registration))->assertOk()->assertDownload()
             ->assertHeader('Content-Type', 'application/pdf')->assertHeader('Cache-Control', 'max-age=0, no-store, private')->assertSee('%PDF-1.4 certificate');
@@ -152,7 +159,7 @@ class RegistrationCertificateTest extends TestCase
 
         $this->assertNull($registration->fresh()->certificate_id);
         Mail::assertNothingSent();
-        Storage::disk('certificates')->assertDirectoryEmpty('/');
+        $this->assertSame([], Storage::disk('certificates')->allFiles('/'));
     }
 
     public function test_admin_can_preview_and_download_a_certificate_after_check_in_without_issuing_it(): void
@@ -161,25 +168,25 @@ class RegistrationCertificateTest extends TestCase
         $this->signInAsAdmin();
 
         $previewUrl = route('admin.registrations.certificate.preview', $registration);
-        $previewVerificationUrl = rtrim((string) config('app.url'), '/').route('certificates.verify', absolute: false);
+        $previewVerificationUrl = rtrim((string) config('app.url'), '/') . route('certificates.verify', absolute: false);
         $this->get(route('admin.registrations.certificate', $registration))->assertOk()
-            ->assertSeeText('Download preview PDF')->assertSee($previewUrl.'#view=Fit')
+            ->assertSeeText('Download preview PDF')->assertSee($previewUrl . '#view=Fit')
             ->assertSeeText('Attendance verified');
         $preview = $this->get($previewUrl)->assertOk()->assertHeader('Content-Type', 'application/pdf')
-            ->assertHeader('Content-Disposition', 'inline; filename="VISION-X-2026-certificate-'.$registration->reference.'.pdf"')
+            ->assertHeader('Content-Disposition', 'inline; filename="VISION-X-2026-certificate-' . $registration->reference . '.pdf"')
             ->assertHeader('X-Frame-Options', 'SAMEORIGIN')->assertHeader('Cache-Control', 'max-age=0, no-store, private');
         $this->assertStringStartsWith('%PDF-', $preview->getContent());
-        $this->assertStringContainsString('/URI ('.$previewVerificationUrl.')', $preview->getContent());
+        $this->assertStringContainsString('/URI (' . $previewVerificationUrl . ')', $preview->getContent());
         $download = $this->get(route('admin.registrations.certificate.download', $registration))->assertOk()
-            ->assertDownload('VISION-X-2026-certificate-'.$registration->reference.'.pdf')->assertHeader('Content-Type', 'application/pdf');
+            ->assertDownload('VISION-X-2026-certificate-' . $registration->reference . '.pdf')->assertHeader('Content-Type', 'application/pdf');
         $this->assertStringStartsWith('%PDF-', $download->getContent());
-        $this->assertStringContainsString('/URI ('.$previewVerificationUrl.')', $download->getContent());
+        $this->assertStringContainsString('/URI (' . $previewVerificationUrl . ')', $download->getContent());
 
         $registration->refresh();
         $this->assertNotNull($registration->checked_in_at);
         $this->assertNull($registration->certificate_id);
         Mail::assertNothingSent();
-        Storage::disk('certificates')->assertDirectoryEmpty('/');
+        $this->assertSame([], Storage::disk('certificates')->allFiles('/'));
     }
 
     public function test_service_rechecks_attendance_on_the_current_record(): void
@@ -203,7 +210,7 @@ class RegistrationCertificateTest extends TestCase
         $this->post(route('admin.registrations.certificate.send', $registration))->assertSessionHas('warning');
 
         $registration->refresh();
-        Storage::disk('certificates')->assertExists($registration->certificatePath());
+        $this->assertTrue(Storage::disk('certificates')->exists($registration->certificatePath()));
         $this->assertNull($registration->certificate_sent_at);
         $this->assertNull($registration->certificate_sent_to);
         Mail::assertNothingSent();
@@ -225,7 +232,7 @@ class RegistrationCertificateTest extends TestCase
         $id = $registration->certificate_id;
         $number = $registration->certificate_number;
         $issuedAt = $registration->certificate_issued_at->toDateTimeString();
-        Storage::disk('certificates')->assertExists($registration->certificatePath());
+        $this->assertTrue(Storage::disk('certificates')->exists($registration->certificatePath()));
         $this->assertNull($registration->certificate_sent_at);
         Exceptions::assertReported(RuntimeException::class);
 
@@ -251,7 +258,7 @@ class RegistrationCertificateTest extends TestCase
         $registration->refresh();
         $this->assertSame($id, $registration->certificate_id);
         $this->assertSame('current@example.test', $registration->certificate_sent_to);
-        Mail::assertSent(ParticipationCertificate::class, fn (ParticipationCertificate $mail): bool => $mail->hasTo('current@example.test'));
+        Mail::assertSent(ParticipationCertificate::class, fn(ParticipationCertificate $mail): bool => $mail->hasTo('current@example.test'));
     }
 
     public function test_a_missing_private_file_is_regenerated_with_the_same_verification_link(): void
@@ -267,7 +274,7 @@ class RegistrationCertificateTest extends TestCase
         $registration->refresh();
         $this->assertSame($oldId, $registration->certificate_id);
         $this->assertSame($number, $registration->certificate_number);
-        Storage::disk('certificates')->assertExists($registration->certificatePath());
+        $this->assertTrue(Storage::disk('certificates')->exists($registration->certificatePath()));
         Mail::assertSent(ParticipationCertificate::class, 1);
     }
 
@@ -281,7 +288,7 @@ class RegistrationCertificateTest extends TestCase
     public function test_resending_an_older_pdf_uses_the_current_layout_without_reissuing_the_certificate(string $olderFileSuffix): void
     {
         $registration = $this->issued();
-        Storage::disk('certificates')->move($registration->certificatePath(), $registration->certificate_id.$olderFileSuffix);
+        Storage::disk('certificates')->move($registration->certificatePath(), $registration->certificate_id . $olderFileSuffix);
         $this->mock(ParticipationCertificatePdf::class)->shouldReceive('render')->once()->andReturn('%PDF-1.4 updated layout');
 
         $this->assertTrue(app(RegistrationCertificateService::class)->generateAndSend($registration, 'event-admin'));
@@ -347,9 +354,13 @@ class RegistrationCertificateTest extends TestCase
     {
         $this->travelTo('2026-11-27 12:00:00 UTC');
         $payload = array_merge(Registration::factory()->raw(['profession' => 'doctor']), [
-            'consent' => '1', 'certificate_id' => (string) Str::uuid(), 'certificate_number' => 'FORGED',
-            'certificate_issued_at' => now()->toDateTimeString(), 'certificate_issued_by' => 'attacker',
-            'certificate_sent_at' => now()->toDateTimeString(), 'certificate_sent_to' => 'other@example.test',
+            'consent' => '1',
+            'certificate_id' => (string) Str::uuid(),
+            'certificate_number' => 'FORGED',
+            'certificate_issued_at' => now()->toDateTimeString(),
+            'certificate_issued_by' => 'attacker',
+            'certificate_sent_at' => now()->toDateTimeString(),
+            'certificate_sent_to' => 'other@example.test',
             'checked_in_at' => now()->toDateTimeString(),
         ]);
 
@@ -360,7 +371,7 @@ class RegistrationCertificateTest extends TestCase
             $this->assertNull($registration->{$field});
         }
         Mail::assertNotSent(ParticipationCertificate::class);
-        Storage::disk('certificates')->assertDirectoryEmpty('/');
+        $this->assertSame([], Storage::disk('certificates')->allFiles('/'));
     }
 
     public function test_recorded_participation_is_eligible_with_a_legacy_refunded_registration(): void
@@ -379,8 +390,10 @@ class RegistrationCertificateTest extends TestCase
     private function attended(array $overrides = []): Registration
     {
         return Registration::factory()->create(array_merge([
-            'profession' => 'doctor', 'status' => 'confirmed',
-            'checked_in_at' => now(), 'checked_in_by' => 'event-admin',
+            'profession' => 'doctor',
+            'status' => 'confirmed',
+            'checked_in_at' => now(),
+            'checked_in_by' => 'event-admin',
         ], $overrides));
     }
 
@@ -388,7 +401,7 @@ class RegistrationCertificateTest extends TestCase
     {
         $registration = $this->attended();
         $registration->certificate_id = (string) Str::uuid();
-        $registration->certificate_number = 'VX26-PC-'.$registration->reference;
+        $registration->certificate_number = 'VX26-PC-' . $registration->reference;
         $registration->certificate_issued_at = now();
         $registration->certificate_issued_by = 'event-admin';
         $registration->save();
@@ -403,7 +416,9 @@ class RegistrationCertificateTest extends TestCase
     private function editPayload(Registration $registration, array $overrides = []): array
     {
         return array_merge($registration->only(['full_name', 'email', 'phone', 'organisation', 'city', 'state', 'message']), [
-            'profession' => $registration->profession->value, 'status' => $registration->status->value, 'admin_notes' => null,
+            'profession' => $registration->profession->value,
+            'status' => $registration->status->value,
+            'admin_notes' => null,
         ], $overrides);
     }
 }
