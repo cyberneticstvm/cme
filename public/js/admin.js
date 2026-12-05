@@ -26,25 +26,25 @@
         if (menu) { menu.open = false; menu.querySelector('summary').focus(); }
     });
 
-    const passSelectionKey = 'visionx.admin.print-pass-selection';
+    const printSelectionKey = 'visionx.admin.print-pass-selection';
     document.querySelectorAll('[data-admin-logout]').forEach(form => {
         form.addEventListener('submit', () => {
-            try { sessionStorage.removeItem(passSelectionKey); } catch { /* Storage may be disabled. */ }
+            try { sessionStorage.removeItem(printSelectionKey); } catch { /* Storage may be disabled. */ }
         });
     });
 
-    const printForm = document.querySelector('[data-print-passes]');
+    const printForm = document.querySelector('[data-print-delegates]');
     if (printForm) {
-        const checkboxes = [...document.querySelectorAll('[data-print-pass]')];
+        const checkboxes = [...document.querySelectorAll('[data-print-delegate]')];
         const available = checkboxes.filter(checkbox => !checkbox.disabled);
         const unavailable = checkboxes.filter(checkbox => checkbox.disabled);
         const summary = printForm.querySelector('[data-print-selection]');
         const clear = printForm.querySelector('[data-print-clear]');
         const input = printForm.querySelector('[data-print-input]');
-        const generate = printForm.querySelector('button[type="submit"]');
+        const printButtons = printForm.querySelectorAll('button[type="submit"]');
         const readSelection = () => {
             try {
-                const saved = JSON.parse(sessionStorage.getItem(passSelectionKey) ?? '[]');
+                const saved = JSON.parse(sessionStorage.getItem(printSelectionKey) ?? '[]');
                 return new Map(saved);
             } catch {
                 return new Map();
@@ -59,17 +59,17 @@
                 checkbox.checked = selection.has(checkbox.value);
             });
             input.value = JSON.stringify([...selection.keys()]);
-            summary.textContent = selection.size ? selection.size + (selection.size === 1 ? ' pass selected' : ' passes selected') : '';
+            summary.textContent = selection.size ? selection.size + (selection.size === 1 ? ' delegate selected' : ' delegates selected') : '';
             clear.hidden = selection.size === 0;
-            generate.disabled = selection.size === 0;
-            try { sessionStorage.setItem(passSelectionKey, JSON.stringify([...selection])); } catch { /* Selection works on the current page. */ }
+            printButtons.forEach(button => { button.disabled = selection.size === 0; });
+            try { sessionStorage.setItem(printSelectionKey, JSON.stringify([...selection])); } catch { /* Selection works on the current page. */ }
         };
 
         available.forEach(checkbox => {
             checkbox.removeAttribute('name');
             checkbox.addEventListener('change', () => {
                 if (!checkbox.checked) { selection.delete(checkbox.value); }
-                else { selection.set(checkbox.value, checkbox.dataset.printPass); }
+                else { selection.set(checkbox.value, checkbox.dataset.printDelegate); }
                 updatePrintSelection();
             });
         });

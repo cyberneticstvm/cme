@@ -4,7 +4,7 @@ namespace App\Http\Requests\Admin;
 
 use Illuminate\Foundation\Http\FormRequest;
 
-class PrintDelegatePassesRequest extends FormRequest
+class PrintDelegatesRequest extends FormRequest
 {
     public function authorize(): bool
     {
@@ -33,7 +33,7 @@ class PrintDelegatePassesRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'registration_ids.required' => 'Select at least one delegate to generate passes.',
+            'registration_ids.required' => 'Select at least one delegate to print.',
             'registration_ids.*.distinct' => 'Select each delegate only once.',
         ];
     }

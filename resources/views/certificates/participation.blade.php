@@ -8,7 +8,9 @@
     <style>
         @page { margin: 0; }
         body { margin: 0; }
-        .certificate-artwork { position: absolute; top: 0; left: 0; width: 841.89pt; height: 595.28pt; }
+        .certificate-artwork { position: fixed; top: 0; left: 0; width: 841.89pt; height: 595.28pt; }
+        .certificate-page { position: relative; height: 594pt; }
+        .certificate-page + .certificate-page { page-break-before: always; }
         .certificate-verification { position: absolute; top: 419pt; left: 330.945pt; width: 180pt; height: 95pt; text-align: center; font: 8pt/11pt "DejaVu Sans", sans-serif; color: #092d62; }
         .certificate-qr { position: absolute; top: 0; left: 55pt; display: block; width: 70pt; height: 70pt; }
         .certificate-qr img { display: block; width: 70pt; height: 70pt; }
@@ -18,19 +20,21 @@
     </style>
 </head>
 <body>
-    <img class="certificate-artwork" src="data:image/png;base64,{{ base64_encode(file_get_contents(public_path('images/visionx-2026-certificate-template.png'))) }}" alt="VISION X 2026 Certificate of Participation">
-    <div class="certificate-verification">
-        @isset($verificationQr)
-            <a class="certificate-qr" href="{{ $verificationUrl }}">
-                <img src="{{ $verificationQr }}" alt="{{ $issued ? 'Certificate verification QR code' : 'Certificate preview QR code' }}">
-            </a>
-            @if($issued)
-                <span class="certificate-verification-caption" style="font-size: {{ $certificateNumberSize }}pt">{{ $registration->certificate_number }}</span>
-            @else
-                <span class="certificate-verification-caption">Preview QR</span>
-                <span class="certificate-preview-note">Verification available after issuance</span>
-            @endif
-        @endisset
-    </div>
+    <img class="certificate-artwork" src="{{ $artwork ?? 'data:image/png;base64,'.base64_encode(file_get_contents(public_path('images/visionx-2026-certificate-template.png'))) }}" alt="VISION X 2026 Certificate of Participation">
+    @foreach($certificatePages ?? [] as $page)
+        <div class="certificate-page">
+            <div class="certificate-verification">
+                <a class="certificate-qr" href="{{ $page['verificationUrl'] }}">
+                    <img src="{{ $page['verificationQr'] }}" alt="{{ $page['certificateNumber'] !== null ? 'Certificate verification QR code' : 'Certificate preview QR code' }}">
+                </a>
+                @if($page['certificateNumber'] !== null)
+                    <span class="certificate-verification-caption" style="font-size: {{ $page['certificateNumberSize'] }}pt">{{ $page['certificateNumber'] }}</span>
+                @else
+                    <span class="certificate-verification-caption">Preview QR</span>
+                    <span class="certificate-preview-note">Verification available after issuance</span>
+                @endif
+            </div>
+        </div>
+    @endforeach
 </body>
 </html>

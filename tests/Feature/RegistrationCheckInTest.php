@@ -97,7 +97,7 @@ class RegistrationCheckInTest extends TestCase
         ]);
     }
 
-    public function test_admin_can_clear_check_in_after_the_programme_and_revoke_the_certificate(): void
+    public function test_admin_can_clear_check_in_after_the_programme_and_keep_the_certificate(): void
     {
         $this->travelTo('2026-12-07 04:00:00 UTC');
         Storage::fake('certificates');
@@ -114,17 +114,17 @@ class RegistrationCheckInTest extends TestCase
         $verificationLink = route('certificates.verify', $registration->certificate_id);
         $this->signInAsAdmin();
 
-        $this->get(route('admin.registrations.show', $registration))->assertOk()->assertSeeText(['Clear check-in', 'Clearing check-in revokes the issued certificate.']);
+        $this->get(route('admin.registrations.show', $registration))->assertOk()->assertSeeText('Clear check-in');
         $this->patch(route('admin.registrations.check-in.update', $registration), ['checked_in' => '0'])
             ->assertRedirectToRoute('admin.registrations.show', $registration)->assertSessionHas('status', 'Delegate check-in cleared.');
 
         $this->assertDatabaseHas('registrations', [
             'id' => $registration->id, 'checked_in_at' => null, 'checked_in_by' => null, 'checked_in_pass_id' => null,
-            'certificate_id' => null, 'certificate_number' => null, 'certificate_issued_at' => null,
+            'certificate_id' => $registration->certificate_id, 'certificate_number' => $registration->certificate_number,
         ]);
-        Storage::disk('certificates')->assertMissing($path);
-        $this->get($verificationLink)->assertNotFound();
-        $this->get(route('admin.registrations.certificate.download', $registration))->assertForbidden();
+        Storage::disk('certificates')->assertExists($path);
+        $this->get($verificationLink)->assertOk();
+        $this->get(route('admin.registrations.certificate.download', $registration))->assertOk()->assertDownload();
     }
 
     public function test_admin_cannot_manually_check_in_a_cancelled_registration(): void

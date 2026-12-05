@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\Admin\PrintDelegatePassesRequest;
+use App\Http\Requests\Admin\PrintDelegatesRequest;
 use App\Models\Registration;
 use App\Services\DelegatePassPdf;
 use App\Services\PassQrCode;
@@ -40,7 +40,7 @@ class RegistrationPassController extends Controller
         return $this->showPdf($registration, $lock, $pdf, 'inline');
     }
 
-    public function print(PrintDelegatePassesRequest $request, RegistrationPassService $passes): Response
+    public function print(PrintDelegatesRequest $request, RegistrationPassService $passes): Response
     {
         $ids = array_map('intval', $request->validated('registration_ids'));
 

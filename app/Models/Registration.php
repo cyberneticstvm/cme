@@ -21,6 +21,8 @@ class Registration extends Model
     /** @use HasFactory<RegistrationFactory> */
     use HasFactory;
 
+    public const int CERTIFICATE_PDF_VERSION = 13;
+
     protected static function booted(): void
     {
         static::creating(function (Registration $registration): void {
@@ -80,7 +82,7 @@ class Registration extends Model
 
     public function certificatePath(): ?string
     {
-        return $this->certificate_id ? $this->certificate_id.'-v9.pdf' : null;
+        return $this->certificate_id ? $this->certificate_id.'-v'.self::CERTIFICATE_PDF_VERSION.'.pdf' : null;
     }
 
     public function passPath(): ?string

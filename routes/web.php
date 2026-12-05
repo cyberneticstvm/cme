@@ -40,8 +40,10 @@ Route::prefix('admin')->name('admin.')->middleware('admin.headers')->group(funct
         Route::post('/registrations', [App\Http\Controllers\Admin\RegistrationController::class, 'store'])->name('registrations.store');
         Route::get('/registrations/export', [App\Http\Controllers\Admin\RegistrationController::class, 'export'])->middleware('throttle:admin-export')->name('registrations.export');
         Route::post('/registrations/passes/print', [RegistrationPassController::class, 'print'])->name('registrations.passes.print');
+        Route::post('/registrations/certificates/print', [RegistrationCertificateController::class, 'print'])->name('registrations.certificates.print');
         Route::patch('/registrations/{registration}/check-in', [CheckInController::class, 'update'])->name('registrations.check-in.update');
         Route::get('/registrations/{registration}/certificate', [RegistrationCertificateController::class, 'show'])->name('registrations.certificate');
+        Route::post('/registrations/{registration}/certificate/generate', [RegistrationCertificateController::class, 'generate'])->name('registrations.certificate.generate');
         Route::post('/registrations/{registration}/certificate', [RegistrationCertificateController::class, 'store'])->middleware('throttle:admin-emails')->name('registrations.certificate.send');
         Route::get('/registrations/{registration}/certificate/preview', [RegistrationCertificateController::class, 'preview'])->name('registrations.certificate.preview');
         Route::get('/registrations/{registration}/certificate/download', [RegistrationCertificateController::class, 'download'])->name('registrations.certificate.download');

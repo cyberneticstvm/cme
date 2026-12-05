@@ -15,7 +15,7 @@ class CertificateVerificationController extends Controller
         $registration = null;
         if ($certificate !== null) {
             $registration = Registration::query()->where('certificate_id', $certificate)->firstOrFail([
-                'full_name', 'profession', 'organisation', 'certificate_id', 'certificate_number', 'certificate_issued_at', 'checked_in_at', 'status',
+                'full_name', 'profession', 'organisation', 'certificate_id', 'certificate_number', 'certificate_issued_at', 'status',
             ]);
             abort_unless($registration->hasVerifiableCertificate(), 404);
         }

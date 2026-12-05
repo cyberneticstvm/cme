@@ -19,11 +19,9 @@ class ParticipationCertificatePdfTest extends TestCase
 {
     use LazilyRefreshDatabase;
 
-    #[TestWith(['new', null])]
-    #[TestWith(['cancelled', '2026-12-06 03:30:00'])]
-    public function test_pdf_renderer_requires_active_checked_in_registration(string $status, ?string $checkedInAt): void
+    public function test_pdf_renderer_rejects_cancelled_registrations(): void
     {
-        $registration = Registration::factory()->create(['status' => $status, 'checked_in_at' => $checkedInAt]);
+        $registration = Registration::factory()->create(['status' => 'cancelled', 'checked_in_at' => '2026-12-06 03:30:00']);
 
         $this->expectException(ValidationException::class);
         app(ParticipationCertificatePdf::class)->render($registration);
@@ -71,6 +69,40 @@ class ParticipationCertificatePdfTest extends TestCase
             ->assertSeeInHtml($registration->certificate_number)->assertSeeInText($registration->certificate_number)
             ->assertSeeInText("O'Reilly")->assertSeeInText($registration->reference);
         $this->assertStringContainsString($registration->reference, $mail->envelope()->subject);
+    }
+
+    public function test_bulk_certificates_embed_each_signers_image(): void
+    {
+        $disk = Storage::fake('local');
+        $disk->makeDirectory('certificate-signatures');
+        $images = [
+            'jose-k-george.png' => [96, 30],
+            'sanjay-raju.png' => [64, 53],
+            'anwer-shakeeb.jpg' => [116, 44],
+            'cs-sumesh.png' => [51, 69],
+        ];
+        foreach ($images as $filename => [$width, $height]) {
+            $image = imagecreatetruecolor($width, $height);
+            $white = imagecolorallocate($image, 255, 255, 255);
+            $ink = imagecolorallocate($image, 9, 45, 98);
+            imagefill($image, 0, 0, $white);
+            imagerectangle($image, 1, 1, $width - 2, $height - 2, $ink);
+            imagestring($image, 3, 5, 5, 'TEST', $ink);
+            $path = $disk->path('certificate-signatures/'.$filename);
+            if (str_ends_with($filename, '.jpg')) {
+                imagejpeg($image, $path);
+            } else {
+                imagepng($image, $path);
+            }
+        }
+
+        $delegates = [$this->issued(['full_name' => 'Dr Meera Nair']), $this->issued(['full_name' => 'Arun Menon'])];
+        $bytes = app(ParticipationCertificatePdf::class)->renderPrintSheet($delegates);
+
+        $this->assertMatchesRegularExpression('/\/Count\s+2\b/', $bytes);
+        foreach ($images as [$width, $height]) {
+            $this->assertMatchesRegularExpression('/\/Width\s+'.$width.'\s+\/Height\s+'.$height.'\b/', $bytes);
+        }
     }
 
     public function test_email_contains_the_real_certificate_pdf_and_embedded_brand_logos(): void
