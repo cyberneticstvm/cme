@@ -275,6 +275,9 @@ class RegistrationCertificateTest extends TestCase
     #[TestWith(['-v2.pdf'])]
     #[TestWith(['-v3.pdf'])]
     #[TestWith(['-v4.pdf'])]
+    #[TestWith(['-v5.pdf'])]
+    #[TestWith(['-v6.pdf'])]
+    #[TestWith(['-v7.pdf'])]
     public function test_resending_an_older_pdf_uses_the_current_layout_without_reissuing_the_certificate(string $olderFileSuffix): void
     {
         $registration = $this->issued();

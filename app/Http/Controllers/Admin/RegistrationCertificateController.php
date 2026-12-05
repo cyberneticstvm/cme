@@ -52,7 +52,7 @@ class RegistrationCertificateController extends Controller
     private function showPdf(Registration $registration, RegistrationWorkflowLock $lock, ParticipationCertificatePdf $pdf, string $disposition): Response
     {
         return $lock->run($registration, function (Registration $current) use ($pdf, $disposition): Response {
-            abort_unless($current->canIssueCertificate(), 403, 'Certificates are available only for checked-in delegates with an active registration.');
+            abort_unless($current->canIssueCertificate(), 403, 'Certificates are available only for delegates with an active registration.');
 
             $disk = Storage::disk('certificates');
             $path = $current->certificatePath();

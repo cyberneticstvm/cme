@@ -33,7 +33,7 @@ class ParticipationCertificatePdfTest extends TestCase
     #[TestWith(['Professor Alexandria Catherine Krishnamurthy Narayanan Subramanian Ramanathan Srinivasan Viswanathan', 'optometrist', null])]
     #[TestWith(['Arun Menon', 'optician', 'VX26-01M7ANC74CE3W74B5R28GMEXBE'])]
     #[TestWith(['Александра Петрова', 'optometrist', null, 'DejaVuSerif-Italic'])]
-    public function test_certificate_is_a_single_landscape_pdf_for_all_professions_and_legacy_ids(string $name, string $profession, ?string $reference, string $nameFont = 'AlexBrush-Regular'): void
+    public function test_certificate_is_a_single_landscape_pdf_for_all_professions_and_legacy_ids(string $name, string $profession, ?string $reference, string $nameFont = 'Kalam-Regular'): void
     {
         $registration = $this->issued(['full_name' => $name, 'profession' => $profession]);
         if ($reference !== null) {

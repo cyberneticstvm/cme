@@ -36,7 +36,6 @@
         @if($registration->checked_in_at)
             <p class="admin-email-help">{{ $registration->checked_in_at->timezone('Asia/Kolkata')->format('d M Y, h:i A') }} IST<br>Recorded by {{ $registration->checked_in_by }}</p>
             @if($registration->certificate_id)
-                <p class="admin-email-help">Clearing check-in revokes the issued certificate.</p>
             @endif
         @elseif($registration->status === \App\RegistrationStatus::Cancelled)
             <p class="admin-email-help">This registration is cancelled.</p>

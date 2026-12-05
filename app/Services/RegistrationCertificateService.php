@@ -18,7 +18,7 @@ class RegistrationCertificateService
     public function assertEligible(Registration $registration): void
     {
         if (! $registration->canIssueCertificate()) {
-            throw ValidationException::withMessages(['certificate' => 'Certificates can be issued only to checked-in delegates with an active registration.']);
+            throw ValidationException::withMessages(['certificate' => 'Certificates can be issued only to delegates with an active registration.']);
         }
     }
 
@@ -64,6 +64,10 @@ class RegistrationCertificateService
         if ($registration->certificate_id) {
             Storage::disk('certificates')->delete([
                 $registration->certificatePath(),
+                $registration->certificate_id.'-v8.pdf',
+                $registration->certificate_id.'-v7.pdf',
+                $registration->certificate_id.'-v6.pdf',
+                $registration->certificate_id.'-v5.pdf',
                 $registration->certificate_id.'-v4.pdf',
                 $registration->certificate_id.'-v3.pdf',
                 $registration->certificate_id.'-v2.pdf',

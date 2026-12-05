@@ -9,6 +9,7 @@ use Dompdf\Options;
 use Endroid\QrCode\ErrorCorrectionLevel;
 use Endroid\QrCode\QrCode;
 use Endroid\QrCode\Writer\PngWriter;
+use FontLib\Font;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -16,12 +17,14 @@ class ParticipationCertificatePdf
 {
     private const float NAME_WIDTH = 440;
 
-    private const float NAME_SIZE = 60;
+    private const float NAME_SIZE = 46;
+
+    private const float NAME_BOTTOM = 324.5;
 
     public function render(Registration $registration): string
     {
         if (! $registration->canIssueCertificate()) {
-            throw ValidationException::withMessages(['certificate' => 'Certificates are available only for checked-in delegates with an active registration.']);
+            throw ValidationException::withMessages(['certificate' => 'Certificates are available only for delegates with an active registration.']);
         }
         if (! class_exists(Dompdf::class)) {
             throw ValidationException::withMessages(['certificate' => 'The PDF service is not configured yet. Please contact your system administrator.']);
@@ -55,12 +58,12 @@ class ParticipationCertificatePdf
 
         $canvas = $pdf->getCanvas();
         $name = Str::squish($registration->full_name);
-        $scriptFont = resource_path('fonts/AlexBrush-Regular');
-        $usesScript = array_all(mb_str_split($name), fn (string $character): bool => $canvas->font_supports_char($scriptFont, $character));
-        $nameFont = $usesScript ? $scriptFont : $fonts->getFont('DejaVu Serif', 'italic');
+        $handwritingFont = resource_path('fonts/Kalam-Regular');
+        $usesHandwritingFont = array_all(mb_str_split($name), fn (string $character): bool => $canvas->font_supports_char($handwritingFont, $character));
+        $nameFont = $usesHandwritingFont ? $handwritingFont : $fonts->getFont('DejaVu Serif', 'italic');
 
         $canvas->filled_rectangle(196.5, 259.5, 454.5, 68.3, [254 / 255, 254 / 255, 254 / 255]);
-        $this->drawName($canvas, $name, $nameFont, $usesScript ? self::NAME_SIZE : 37);
+        $this->drawName($canvas, $name, $nameFont, $usesHandwritingFont ? self::NAME_SIZE : 31);
 
         $canvas->filled_rectangle(68, 347.5, 706, 69, [254 / 255, 253 / 255, 253 / 255]);
         $statementFont = $fonts->getFont('DejaVu Serif');
@@ -80,16 +83,42 @@ class ParticipationCertificatePdf
     {
         $size = $this->fitName($canvas, [$name], $font, $maximumSize);
         if ($size >= 29) {
-            $this->drawCenteredLine($canvas, $name, $font, $size, 313 - (self::NAME_SIZE - $size) * 0.25);
+            $this->drawCenteredLine($canvas, $name, $font, $size, $this->nameBaseline($canvas, $name, $font, $size));
 
             return;
         }
 
         $lines = $this->splitName($name);
-        $size = $this->fitName($canvas, $lines, $font, 27);
-        $lineSpacing = $size * 0.55;
-        $this->drawCenteredLine($canvas, $lines[0], $font, $size, 301 - $lineSpacing);
-        $this->drawCenteredLine($canvas, $lines[1], $font, $size, 301 + $lineSpacing);
+        $size = $this->fitName($canvas, $lines, $font, 23);
+        $baseline = $this->nameBaseline($canvas, $lines[1], $font, $size);
+        $this->drawCenteredLine($canvas, $lines[0], $font, $size, $baseline - $size * 1.1);
+        $this->drawCenteredLine($canvas, $lines[1], $font, $size, $baseline);
+    }
+
+    private function nameBaseline(Canvas $canvas, string $line, string $font, float $size): float
+    {
+        $fontFile = Font::load($font.'.ttf');
+        try {
+            $glyphByCharacter = $fontFile->getUnicodeCharMap();
+            $glyphs = $fontFile->getData('glyf');
+            $lowestPoint = 0;
+            foreach (mb_str_split($line) as $character) {
+                $glyph = $glyphs[$glyphByCharacter[mb_ord($character)] ?? 0];
+                if ($glyph->raw === '') {
+                    continue;
+                }
+
+                $glyph->parseData();
+                $lowestPoint = min($lowestPoint, $glyph->yMin);
+            }
+            $descent = -$lowestPoint * $size / $fontFile->getData('head', 'unitsPerEm');
+        } finally {
+            $fontFile->close();
+        }
+
+        $canvasBaselineOffset = $canvas->get_font_height($font, $size) - $canvas->get_font_baseline($font, $size);
+
+        return self::NAME_BOTTOM - $descent + $canvasBaselineOffset;
     }
 
     /** @param list<string> $lines */
@@ -115,7 +144,7 @@ class ParticipationCertificatePdf
     }
 
     /** @param array{float, float, float} $color */
-    private function drawCenteredLine(Canvas $canvas, string $line, string $font, float $size, float $baseline, array $color = [200 / 255, 144 / 255, 4 / 255]): void
+    private function drawCenteredLine(Canvas $canvas, string $line, string $font, float $size, float $baseline, array $color = [150 / 255, 103 / 255, 5 / 255]): void
     {
         $width = $canvas->get_text_width($line, $font, $size);
         $canvas->text(($canvas->get_width() - $width) / 2, $baseline - $canvas->get_font_height($font, $size),

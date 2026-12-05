@@ -69,7 +69,7 @@ class Registration extends Model
 
     public function canIssueCertificate(): bool
     {
-        return $this->status !== RegistrationStatus::Cancelled && $this->checked_in_at !== null;
+        return $this->status !== RegistrationStatus::Cancelled;
     }
 
     public function hasVerifiableCertificate(): bool
@@ -80,7 +80,7 @@ class Registration extends Model
 
     public function certificatePath(): ?string
     {
-        return $this->certificate_id ? $this->certificate_id.'-v5.pdf' : null;
+        return $this->certificate_id ? $this->certificate_id.'-v9.pdf' : null;
     }
 
     public function passPath(): ?string

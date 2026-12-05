@@ -50,9 +50,9 @@ class RegistrationCheckInService
         });
     }
 
-    public function updateManually(Registration $registration, bool $checkedIn, string $operator, RegistrationCertificateService $certificates): void
+    public function updateManually(Registration $registration, bool $checkedIn, string $operator): void
     {
-        $this->lock->run($registration, function (Registration $current) use ($checkedIn, $operator, $certificates): void {
+        $this->lock->run($registration, function (Registration $current) use ($checkedIn, $operator): void {
             if ($checkedIn && $current->status === RegistrationStatus::Cancelled) {
                 throw ValidationException::withMessages(['checked_in' => 'Cancelled registrations cannot be checked in.']);
             }
@@ -71,10 +71,6 @@ class RegistrationCheckInService
                 'checked_in_by' => $checkedIn ? mb_substr($operator, 0, 120) : null,
                 'checked_in_pass_id' => null,
             ]);
-
-            if (! $checkedIn) {
-                $certificates->revoke($current);
-            }
 
             $current->save();
         });
